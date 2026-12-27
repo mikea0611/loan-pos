@@ -1,3 +1,5 @@
+import { useEffect } from 'react'
+import { supabase } from '@/lib/supabase'
 
 import {
   Wallet,
@@ -77,6 +79,24 @@ const paymentStatuses = [
 ]
 
 function App() {
+  useEffect(() => {
+  async function checkSupabaseConnection() {
+    try {
+      const { error } = await supabase.auth.getUser()
+
+      if (error && error.name !== 'AuthSessionMissingError') {
+        console.error('Supabase authentication check failed:', error.message)
+        return
+      }
+
+      console.info('Supabase client initialized successfully.')
+    } catch (error) {
+      console.error('Supabase initialization check failed:', error)
+    }
+  }
+
+  void checkSupabaseConnection()
+}, [])
   return (
     <main className="min-h-screen bg-background">
       <div className="mx-auto max-w-7xl space-y-8 px-4 py-6 sm:px-6 lg:px-8 lg:py-10">

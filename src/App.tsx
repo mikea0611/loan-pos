@@ -1,6 +1,13 @@
 
 import AppRoutes from '@/routes/AppRoutes'
 
+import BorrowersProvider
+  from '@/features/borrowers/context/BorrowersProvider'
+
 export default function App() {
-  return <AppRoutes />
+  return (
+    <BorrowersProvider>
+      <AppRoutes />
+    </BorrowersProvider>
+  )
 }

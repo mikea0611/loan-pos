@@ -11,6 +11,7 @@ import CollectionsPage from '@/features/collections/CollectionsPage'
 import CapitalCashFlowPage from '@/features/capital-cash-flow/CapitalCashFlowPage'
 import ReportsPage from '@/features/reports/ReportsPage'
 import SettingsPage from '@/features/settings/SettingsPage'
+import BorrowerProfilePage from '@/features/borrowers/BorrowerProfilePage'
 
 export default function AppRoutes() {
   return (
@@ -21,6 +22,11 @@ export default function AppRoutes() {
         <Route
           path="borrowers"
           element={<BorrowersPage />}
+        />
+
+        <Route
+        path="borrowers/:borrowerCode"
+        element={<BorrowerProfilePage />}
         />
 
         <Route

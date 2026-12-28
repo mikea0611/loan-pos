@@ -12,15 +12,15 @@ export default function DemoDataNotice() {
         aria-hidden="true"
       />
 
-      <div className="space-y-1">
+      <div className="min-w-0 space-y-1">
         <p className="text-sm font-medium text-slate-700">
           Development Preview
         </p>
 
         <p className="text-xs leading-relaxed text-slate-500">
-          This dashboard uses demonstration data.
-          Financial records are not yet connected
-          to the database.
+          This module uses demonstration data.
+          Records are not yet connected to the
+          database.
         </p>
       </div>
     </div>

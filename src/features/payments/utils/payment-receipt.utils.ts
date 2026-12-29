@@ -1,0 +1,297 @@
+
+import jsPDF from 'jspdf'
+
+import type {
+  PaymentTransaction,
+} from '../types/payment.types'
+
+// ========================================
+// Formatting
+// ========================================
+
+function currency(value: number): string {
+  return new Intl.NumberFormat('en-PH', {
+    style: 'currency',
+    currency: 'PHP',
+    minimumFractionDigits: 2,
+  }).format(value)
+}
+
+function sanitizeFilename(value: string): string {
+  return value.replace(/[^a-zA-Z0-9-_]/g, '_')
+}
+
+// ========================================
+// Build Receipt
+// ========================================
+
+export function buildPaymentReceipt(
+  payment: PaymentTransaction,
+): jsPDF {
+  if (payment.status !== 'Recorded') {
+    throw new Error(
+      'A receipt cannot be generated for a voided payment.',
+    )
+  }
+
+  const doc = new jsPDF({
+    orientation: 'portrait',
+    unit: 'mm',
+    format: 'a5',
+  })
+
+  const pageWidth = doc.internal.pageSize.getWidth()
+  const margin = 15
+  const right = pageWidth - margin
+
+  const drawLine = (y: number) => {
+    doc.setDrawColor(220, 220, 220)
+    doc.line(margin, y, right, y)
+  }
+
+  const addRow = (
+    label: string,
+    value: string,
+    y: number,
+    bold = false,
+  ) => {
+    doc.setFont(
+      'helvetica',
+      bold ? 'bold' : 'normal',
+    )
+
+    doc.setFontSize(9)
+    doc.setTextColor(60, 60, 60)
+
+    doc.text(label, margin, y)
+
+    doc.text(value, right, y, {
+      align: 'right',
+    })
+  }
+
+  // Header
+
+  doc.setFillColor(21, 128, 61)
+
+  doc.rect(
+    0,
+    0,
+    pageWidth,
+    35,
+    'F',
+  )
+
+  doc.setTextColor(255, 255, 255)
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(19)
+
+  doc.text('LOAN POS', margin, 14)
+
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(9)
+
+  doc.text(
+    'PAYMENT RECEIPT',
+    margin,
+    23,
+  )
+
+  doc.setFontSize(8)
+
+  doc.text(
+    payment.paymentCode,
+    right,
+    23,
+    { align: 'right' },
+  )
+
+  // Payment Information
+
+  doc.setTextColor(31, 41, 55)
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(12)
+
+  doc.text('Transaction Information', margin, 46)
+
+  drawLine(50)
+
+  addRow('Payment Reference', payment.paymentCode, 58)
+  addRow('Payment Date', payment.paymentDate, 65)
+  addRow('Payment Method', payment.paymentMethod, 72)
+  addRow('Payment Status', payment.status, 79)
+
+  // Borrower Information
+
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(12)
+
+  doc.text('Borrower Information', margin, 94)
+
+  drawLine(98)
+
+  addRow('Borrower Name', payment.borrowerName, 106)
+  addRow('Borrower Code', payment.borrowerCode, 113)
+  addRow('Loan Reference', payment.loanCode, 120)
+
+  // Payment Breakdown
+
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(12)
+
+  doc.text('Payment Breakdown', margin, 136)
+
+  drawLine(140)
+
+  addRow(
+    'Installment Allocation',
+    currency(payment.regularAmount),
+    148,
+  )
+
+  addRow(
+    'Advance Credit',
+    currency(payment.advanceAmount),
+    155,
+  )
+
+  addRow(
+    'Settlement',
+    currency(payment.settlementAmount),
+    162,
+  )
+
+  addRow(
+    'Separate Penalty',
+    currency(payment.penaltyAmount),
+    169,
+  )
+
+  drawLine(174)
+
+  addRow(
+    'TOTAL CASH RECEIVED',
+    currency(payment.cashReceived),
+    183,
+    true,
+  )
+
+  // Installment Allocations
+
+  let currentY = 198
+
+  doc.setFont('helvetica', 'bold')
+  doc.setFontSize(11)
+
+  doc.text(
+    'Installment Allocations',
+    margin,
+    currentY,
+  )
+
+  currentY += 7
+
+  if (payment.allocations.length === 0) {
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(8)
+    doc.setTextColor(120, 120, 120)
+
+    doc.text(
+      'No installment-level allocation was recorded.',
+      margin,
+      currentY,
+    )
+
+    currentY += 7
+  } else {
+    payment.allocations.forEach((allocation) => {
+      if (currentY > 250) {
+        doc.addPage()
+        currentY = 20
+      }
+
+      addRow(
+        `${allocation.installmentCode} (#${allocation.installmentNumber})`,
+        currency(allocation.amount),
+        currentY,
+      )
+
+      currentY += 7
+    })
+  }
+
+  // Remarks
+
+  if (payment.remarks) {
+    currentY += 5
+
+    if (currentY > 255) {
+      doc.addPage()
+      currentY = 20
+    }
+
+    doc.setFont('helvetica', 'bold')
+    doc.setFontSize(9)
+
+    doc.text('Remarks', margin, currentY)
+
+    currentY += 6
+
+    doc.setFont('helvetica', 'normal')
+    doc.setFontSize(8)
+
+    const remarks = doc.splitTextToSize(
+      payment.remarks,
+      pageWidth - margin * 2,
+    )
+
+    doc.text(remarks, margin, currentY)
+  }
+
+  // Footer
+
+  const pageHeight =
+    doc.internal.pageSize.getHeight()
+
+  doc.setFont('helvetica', 'normal')
+  doc.setFontSize(7)
+  doc.setTextColor(120, 120, 120)
+
+  doc.text(
+    'Thank you for your payment.',
+    pageWidth / 2,
+    pageHeight - 15,
+    { align: 'center' },
+  )
+
+  doc.text(
+    'This receipt is generated by Loan POS.',
+    pageWidth / 2,
+    pageHeight - 10,
+    { align: 'center' },
+  )
+
+  doc.setProperties({
+    title: `Payment Receipt ${payment.paymentCode}`,
+    subject: 'Loan payment receipt',
+    author: 'Loan POS',
+    creator: 'Loan POS',
+  })
+
+  return doc
+}
+
+// ========================================
+// Download Receipt
+// ========================================
+
+export function downloadPaymentReceipt(
+  payment: PaymentTransaction,
+): void {
+  const doc = buildPaymentReceipt(payment)
+
+  const filename =
+    `Payment_Receipt_${sanitizeFilename(payment.paymentCode)}.pdf`
+
+  doc.save(filename)
+}

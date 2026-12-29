@@ -37,3 +37,8 @@ dist-ssr
 *.xls
 # Supabase temporary files
 /supabase/.temp/
+
+# Browser QA artifacts (never commit test output or credentials)
+/test-results/
+/playwright-report/
+/playwright/.auth/

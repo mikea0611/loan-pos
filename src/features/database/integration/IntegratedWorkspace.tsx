@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import { BrowserRouter, Routes, Route, Navigate, Outlet, useLocation, useNavigate, useSearchParams } from 'react-router-dom'
 import { RefreshCw, LogOut } from 'lucide-react'
 import AppLayout from '@/layouts/AppLayout'
@@ -9,8 +9,10 @@ import type { Snapshot } from '../live/live-api'
 import { commands, type Module } from '../live/live-commands'
 import { commandDefaults, operationFor } from './live-model'
 import IntegratedCommand from './IntegratedCommand'
-import IntegratedDashboard from './IntegratedDashboard'
+import WorkspaceErrorBoundary from './WorkspaceErrorBoundary'
 import { LiveBorrowers, LiveBorrowerProfile, LiveLoans, LiveCollections, LivePayments, LiveFinance, LiveReports, LiveSettings, type StartAction } from './LivePages'
+const IntegratedDashboard = lazy(() => import('./IntegratedDashboard'))
+
 type Connection = ReturnType<typeof connectLocal>
 const errorMessage=(e:unknown)=>e instanceof Error?e.message:String(e)
 const paths:Partial<Record<Module,string>>={Overview:'/',Borrowers:'/borrowers',Loans:'/loans',Collections:'/collections',Payments:'/payments','Capital & Cash Flow':'/capital-cash-flow',Reconciliation:'/capital-cash-flow',Reports:'/reports',Settings:'/settings'}
@@ -89,7 +91,7 @@ function Workspace({connection,owner,onLogout}:{connection:Connection;owner:stri
           {loading&&<p role="status" className="text-sm text-muted-foreground">Reading database…</p>}
           {!loading&&!snapshot&&<Button onClick={()=>void refresh()}>Retry connection</Button>}
           {operation&&!command&&snapshot&&<div className="rounded-md bg-amber-50 p-3 text-sm">This action is unavailable for the selected page. <Button size="sm" variant="ghost" onClick={close}>Dismiss</Button></div>}
-        </div>{props&&!loading&&<Outlet/>}</>}>
+        </div>{props&&!loading&&<Suspense fallback={<p role="status" className="text-sm text-muted-foreground">Loading page…</p>}><Outlet/></Suspense>}</>}>
           {props&&<>
             <Route index element={<IntegratedDashboard snapshot={props.snapshot}/>}/>
             <Route path="borrowers" element={<LiveBorrowers {...props}/>}/>
@@ -110,5 +112,5 @@ function Workspace({connection,owner,onLogout}:{connection:Connection;owner:stri
   </>
 }
 export default function IntegratedWorkspace(props:{connection:Connection;owner:string;onLogout:()=>void}) {
-  return <BrowserRouter><TooltipProvider><Workspace {...props}/></TooltipProvider></BrowserRouter>
+  return <WorkspaceErrorBoundary key={props.owner} onLogout={props.onLogout}><BrowserRouter><TooltipProvider><Workspace {...props}/></TooltipProvider></BrowserRouter></WorkspaceErrorBoundary>
 }

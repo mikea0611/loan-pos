@@ -72,12 +72,19 @@ export function activeLoans(s: Snapshot) { return s.lp_loan_balances.filter(l =>
 export function borrowerLoans(s: Snapshot, borrower: Row) { return s.lp_loan_balances.filter(l => l.borrower_id === borrower.id) }
 export function borrowerSummary(s: Snapshot): BorrowersSummary {
   const registered = s.borrowers.filter(b => b.status === 'active')
-  const withActiveLoans = registered.filter(b => activeLoans(s).some(l => l.borrower_id === b.id)).length
+  const activeBorrowers = new Set(activeLoans(s).map(l => l.borrower_id))
+  const withActiveLoans = registered.filter(b => activeBorrowers.has(b.id)).length
   return { totalBorrowers: registered.length, withActiveLoans, noActiveLoans: registered.length - withActiveLoans, archivedBorrowers: s.borrowers.filter(b => b.status === 'archived').length }
 }
 export function borrowerDirectory(s: Snapshot): Row[] {
+  const groups = new Map<unknown, Row[]>()
+  for (const loan of s.lp_loan_balances) {
+    const group = groups.get(loan.borrower_id)
+    if (group) group.push(loan)
+    else groups.set(loan.borrower_id, [loan])
+  }
   return s.borrowers.map(b => {
-    const loans = borrowerLoans(s, b)
+    const loans = groups.get(b.id) ?? []
     const active = loans.filter(l => l.status === 'active')
     return { ...b, active_count: active.length, loan_count: loans.filter(l => l.release_date != null).length, outstanding: decimal(sum(active, 'loan_balance')) }
   })
@@ -87,8 +94,10 @@ export function borrowerForLoan(s: Snapshot, loanId: unknown) {
   return s.borrowers.find(b => b.id === loan?.borrower_id)
 }
 export function schedules(s: Snapshot): Row[] {
+  const loans = new Map(s.loans.map(l => [l.id, l]))
+  const borrowers = new Map(s.borrowers.map(b => [b.id, b]))
   return s.installments.flatMap<Row>(i => {
-    const l = s.loans.find(loan => loan.id === i.loan_id)
+    const l = loans.get(i.loan_id)
     if (!l || l.release_date == null) return []
     const paid = cents(i.principal_paid) + cents(i.interest_paid)
     const waived = cents(i.principal_waived) + cents(i.interest_waived)
@@ -98,7 +107,7 @@ export function schedules(s: Snapshot): Row[] {
       remaining === 0n ? 'Paid' : due < s.today ? (paid > 0n ? 'Overdue–Partial' : 'Delayed') :
       paid > 0n ? 'Partial' : due === s.today ? 'Due Today' : 'Upcoming'
     return [{ ...i, status, loan_reference: l.reference, loan_status: l.status,
-      borrower_name: borrowerForLoan(s, l.id)?.full_name ?? 'Unknown borrower',
+      borrower_name: borrowers.get(l.borrower_id)?.full_name ?? 'Unknown borrower',
       credited: decimal(paid), waived: decimal(waived),
       penalty_remaining: decimal(cents(i.penalty_assessed) - cents(i.penalty_paid)) }]
   }).sort((a,b) => String(a.due_date).localeCompare(String(b.due_date)) || Number(a.sequence_no) - Number(b.sequence_no))
@@ -125,8 +134,9 @@ export function ledgerPeriod(s: Snapshot, bounds: [string,string]) {
   const items = s.financial_transaction_items.filter(i => ids.has(i.transaction_id))
   const component = (key:string) => sum(items.filter(i=>i.component===key),'amount')
   // Recognition is not cash. Include actual refunds and reversing postings using signed ledger cash.
+  const transactionKinds = new Map(s.financial_transactions.map(t => [t.id, t.kind]))
   const receipts = transactions.filter(t => t.kind === 'payment_received' || t.kind === 'payment_refund' ||
-    (t.kind === 'reversal' && s.financial_transactions.some(original => original.id === t.reverses_id && original.kind === 'payment_received')))
+    (t.kind === 'reversal' && transactionKinds.get(t.reverses_id) === 'payment_received'))
   const actualProfit = component('interestRecognized') + component('penaltyReceived') - component('expense') -
     component('salary') - component('missingLoss') + component('missingRecovered') - component('principalWaived')
   return { transactions, items, component, actualProfit, collections: sum(receipts, 'cash_delta'),

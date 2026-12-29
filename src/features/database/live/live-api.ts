@@ -21,6 +21,8 @@ export interface Review {
   effect: Row
   replayed: boolean
 }
+const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
 type Rpc = (name: string, args: Row) => PromiseLike<{data: unknown; error: {message: string} | null}>
 
 function object(value: unknown): value is Row {
@@ -40,6 +42,10 @@ export function parseReview(value: unknown): Review {
   if (!object(value) || typeof value.token !== 'string' || !/^[a-f0-9]{32}$/.test(value.token)
     || typeof value.revision !== 'string' || typeof value.replayed !== 'boolean'
     || !object(value.before) || !object(value.after) || !object(value.effect)) throw new Error('Invalid review response')
+  for (const field of ['allocations','advance_reservations','settlement_allocations','adjustment_items']) {
+    const rows = value.effect[field]
+    if (rows !== undefined && (!Array.isArray(rows) || !rows.every(object))) throw new Error('Invalid review allocation response')
+  }
   return value as unknown as Review
 }
 export function validateLocalConfig(url: string, key: string, host: string, dev: boolean) {
@@ -65,17 +71,21 @@ export function createLiveApi(rpc: Rpc) {
     async isOwner() { return (await call('lp_is_owner')) === true },
     async snapshot() { return parseSnapshot(await call('lp_workspace_snapshot')) },
     async review(operation: string,args: Args,request: string) {
+      if (!uuidPattern.test(request)) throw new Error('Invalid request identifier.')
       return parseReview(await call('lp_preview_command',{p_operation:operation,p_args:args,p_request:request}))
     },
     async commit(operation: string,args: Args,request: string,review: Review,confirmed: boolean) {
-      if (!confirmed) throw new Error('Explicit confirmation required.')
+      if (confirmed !== true) throw new Error('Explicit confirmation required.')
+      if (!uuidPattern.test(request)) throw new Error('Invalid request identifier.')
+      parseReview(review)
       const result = await call('lp_commit_command',{p_operation:operation,p_args:args,p_request:request,p_token:review.token,p_confirm:true})
-      if (typeof result !== 'string' || !/^[0-9a-f-]{36}$/i.test(result)) throw new Error('No database record identifier returned; retry the identical command.')
+      if (typeof result !== 'string' || !uuidPattern.test(result)) throw new Error('No database record identifier returned; retry the identical command.')
       return result
     },
   }
 }
 export type LiveApi = ReturnType<typeof createLiveApi>
+// Preserve the Phase 8-10 key encoding to recover previously uncertain requests.
 export function canonicalArgs(args: Args): string {
   return JSON.stringify(Object.fromEntries(Object.entries(args).sort(([a],[b]) => a.localeCompare(b))))
 }
@@ -86,8 +96,12 @@ export async function intentKey(owner: string, operation: string, args: Args) {
 }
 export function getIntent(storage: StorageLike, key: string, makeId: () => string = () => crypto.randomUUID()) {
   const existing = storage.getItem(key)
-  if (existing && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(existing)) return existing
+  if (existing !== null) {
+    if (!uuidPattern.test(existing)) throw new Error('Stored transaction identifier is invalid; investigate before retrying.')
+    return existing
+  }
   const id = makeId()
+  if (!uuidPattern.test(id)) throw new Error('Could not generate a valid transaction identifier.')
   storage.setItem(key,id)
   if (storage.getItem(key) !== id) throw new Error('Could not persist the transaction identifier.')
   return id
@@ -109,7 +123,9 @@ export function peso(value: unknown): string {
 export function csvCell(value: unknown): string {
   let text = display(value)
   // Prevent spreadsheet formula interpretation of untrusted borrower descriptions.
-  if (/^(?:[\t\r\n]|[\s]*[=+@-])/.test(text) && !/^-?\d+(?:\.\d+)?$/.test(text)) text = "'" + text
+  const first = Array.from(text).find(ch => ch.trim() !== '' && ch.charCodeAt(0) >= 32 && ch.charCodeAt(0) !== 127)
+  const startsWithControl = text.length > 0 && (text.charCodeAt(0) < 32 || text.charCodeAt(0) === 127)
+  if ((startsWithControl || (first !== undefined && '=+@-'.includes(first))) && !/^-?\d+(?:\.\d+)?$/.test(text)) text = "'" + text
   return '"' + text.replace(/"/g,'""') + '"'
 }
 export function csvText(columns: {key:string;label:string}[], rows: Row[]) {

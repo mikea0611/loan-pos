@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { lazy, useState } from 'react'
 import type { ReactNode } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { Plus, Wallet, Landmark, FileText, CalendarDays, Activity, AlertTriangle, ArrowLeftRight, TrendingUp, Users } from 'lucide-react'
@@ -14,14 +14,15 @@ import BorrowerFilterTabs from '../../borrowers/components/BorrowerFilterTabs'
 import type { BorrowerFilter } from '../../borrowers/types/borrower.types'
 import CollectionWeekCalendar from '../../collections/components/CollectionWeekCalendar'
 import DashboardCapitalRecovery from '../../dashboard/components/DashboardCapitalRecovery'
-import DashboardCollectionsChart from '../../dashboard/components/DashboardCollectionsChart'
-import ReportCharts from '../../reports/components/ReportCharts'
 import { display, peso, type Row, type Snapshot } from '../live/live-api'
 import { commands, sections, type Module, type Section } from '../live/live-commands'
 import { activeLoans, borrowerDirectory, borrowerForLoan, borrowerLoans, borrowerSummary, calendar, cents, dashboardData, decimal, inPeriod, ledgerCharts, ledgerPeriod, periodBounds, schedules, sum, type Period } from './live-model'
 import LiveTable from './LiveTable'
 import { column as c } from './live-model'
 import { exportTable } from './live-export'
+
+const DashboardCollectionsChart = lazy(() => import('../../dashboard/components/DashboardCollectionsChart'))
+const ReportCharts = lazy(() => import('../../reports/components/ReportCharts'))
 
 export type StartAction = (module:Module, operation:string, prefill?:Record<string,string>)=>void
 interface Props { snapshot:Snapshot; start:StartAction }

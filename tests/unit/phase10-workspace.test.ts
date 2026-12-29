@@ -33,11 +33,14 @@ function harness(path:string, owner=true) {
 describe('Phase 10 original shell with database-backed routes',()=>{
   it('loads the original dashboard and quick actions using the owner snapshot',async()=>{
     const {api}=harness('/')
-    expect(await screen.findByRole('heading',{name:'Dashboard',level:1})).toBeTruthy()
-    expect(screen.getByRole('button',{name:'Add Borrower'})).toBeTruthy()
+    // The first visit imports the dashboard and charts asynchronously.
+    // Allow time for cold module loading on slower Windows workers.
+    expect(await screen.findByRole('heading',{name:'Dashboard',level:1},{timeout:10_000})).toBeTruthy()
+    expect(await screen.findByRole('button',{name:'Add Borrower'},{timeout:10_000})).toBeTruthy()
+    expect(screen.queryByRole('alert')).toBeNull()
     expect(api.isOwner).toHaveBeenCalled()
     expect(api.snapshot).toHaveBeenCalledTimes(1)
-  })
+  },25_000)
   it('does not load any snapshot for an unauthorized session',async()=>{
     const {api}=harness('/borrowers',false)
     expect(await screen.findByRole('alert')).toBeTruthy()
@@ -95,13 +98,50 @@ describe('Phase 10 original shell with database-backed routes',()=>{
     ['/reports?tab=loans','Reports & Analytics'],
   ])('renders the database route %s',async(path,title)=>{
     harness(path)
-    expect(await screen.findByRole('heading',{name:title,level:1})).toBeTruthy()
+    expect(await screen.findByRole('heading',{name:title,level:1},{timeout:10_000})).toBeTruthy()
     expect(screen.queryByRole('alert')).toBeNull()
-  })
+  },15_000)
   it('sign-out control invokes the existing session boundary',async()=>{
     const {onLogout}=harness('/settings')
     expect(await screen.findByRole('heading',{name:'Settings',level:1})).toBeTruthy()
     fireEvent.click(screen.getByRole('button',{name:'Sign out'}))
     expect(onLogout).toHaveBeenCalledTimes(1)
+  })
+})
+
+describe('Phase 11 transaction recovery in the original payment dialog',()=>{
+  it('keeps the exact request ID and inputs after uncertain commit and requires a new confirmation',async()=>{
+    const {api}=harness('/payments?action=record&loan=LN-TEST-1')
+    await screen.findByRole('dialog')
+    fireEvent.change(screen.getByText('Regular payment (PHP) *').querySelector('input')!,{target:{value:'100.00'}})
+    fireEvent.change(screen.getByText('Payment method').querySelector('select')!,{target:{value:'cash-method'}})
+    fireEvent.click(screen.getByRole('button',{name:'Review before saving'}))
+    await screen.findByText('Review database result')
+    api.commit.mockRejectedValueOnce(new Error('Connection lost after submission'))
+    fireEvent.click(screen.getByRole('checkbox'))
+    fireEvent.click(screen.getByRole('button',{name:'Confirm and save'}))
+    await screen.findByText(/Connection lost after submission/)
+    expect(api.commit).toHaveBeenCalledTimes(1)
+    expect(api.snapshot).toHaveBeenCalledTimes(1)
+    expect(localStorage.length).toBe(1)
+    expect((screen.getByRole('button',{name:'Confirm and save'}) as HTMLButtonElement).disabled).toBe(true)
+    fireEvent.click(screen.getByRole('checkbox'))
+    fireEvent.click(screen.getByRole('button',{name:'Confirm and save'}))
+    await waitFor(()=>expect(api.commit).toHaveBeenCalledTimes(2))
+    expect(api.commit.mock.calls[1]).toEqual(api.commit.mock.calls[0])
+    await waitFor(()=>expect(api.snapshot).toHaveBeenCalledTimes(2))
+    await waitFor(()=>expect(localStorage.length).toBe(0))
+    expect(await screen.findByText(/Database confirmed the transaction/)).toBeTruthy()
+  })
+  it('revoked owner access blocks the payment review before transport',async()=>{
+    const {api}=harness('/payments?action=record&loan=LN-TEST-1')
+    await screen.findByRole('dialog')
+    fireEvent.change(screen.getByText('Regular payment (PHP) *').querySelector('input')!,{target:{value:'100.00'}})
+    fireEvent.change(screen.getByText('Payment method').querySelector('select')!,{target:{value:'cash-method'}})
+    api.isOwner.mockResolvedValue(false)
+    fireEvent.click(screen.getByRole('button',{name:'Review before saving'}))
+    expect((await screen.findByRole('alert')).textContent).toContain('Owner authorization required')
+    expect(api.review).not.toHaveBeenCalled()
+    expect(api.commit).not.toHaveBeenCalled()
   })
 })

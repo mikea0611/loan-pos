@@ -53,10 +53,10 @@ function CommandForm({command,snapshot,defaults,connection,owner,onSaved,onWorki
     working(true);setError('');setConfirmed(false)
     try {
       const args=buildArgs(command,values)
+      if (!await connection.api.isOwner()) throw new Error('Owner authorization required.')
       const key=await intentKey(owner,command.name,args)
       const acquire=()=>getIntent(localStorage,key)
       const request=navigator.locks?await navigator.locks.request(key,acquire):acquire()
-      if (!await connection.api.isOwner()) throw new Error('Owner authorization required.')
       const response=await connection.api.review(command.name,args,request)
       setPending({operation:command.name,args,request,storageKey:key,review:response})
     } catch(e){setError(message(e))}
@@ -71,7 +71,7 @@ function CommandForm({command,snapshot,defaults,connection,owner,onSaved,onWorki
       try {if(localStorage.getItem(pending.storageKey)===pending.request) localStorage.removeItem(pending.storageKey)}catch { /* confirmed database result remains authoritative */ }
       setPending(null);setConfirmed(false);setValues(initialValues(command))
       await onSaved(result)
-    }catch(e){setError(message(e)+' — If the result is uncertain, retry the identical inputs; the original request identifier is retained.')}
+    }catch(e){setConfirmed(false);setError(message(e)+' — Review or retry the identical inputs; the original request identifier is retained. Check the database before changing the inputs if the outcome is uncertain.')}
     finally{working(false)}
   }
   return <div className="space-y-3">

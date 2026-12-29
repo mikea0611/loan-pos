@@ -720,31 +720,7 @@ describe(
   },
 )
 
-// ========================================
-// Pending Approved Business Rule Coverage
-// ========================================
-
-describe(
-  'Pending Production Financial Safeguards',
-  () => {
-    it.todo(
-      'classifies payments for future installments as explicit advances',
-    )
-
-    it.todo(
-      'automatically recognizes advances only on eligible due dates or approved settlement',
-    )
-
-    it.todo(
-      'records penalty-only payments without reducing principal or interest',
-    )
-
-    it.todo(
-      'prevents duplicate submissions using persistent transaction identifiers',
-    )
-
-    it.todo(
-      'reconciles payment allocations and advance recognition with persistent cash flow records',
-    )
-  },
-)
+// The five production financial safeguards require real PostgreSQL state, not
+// demo calculations. Their assertions live in supabase/tests/06_system_qa.test.sql
+// and complementary existing suites 02, 04 and 05. Run the isolated Phase 11 SQL
+// verification script; a passing Vitest run alone does not verify those rules.

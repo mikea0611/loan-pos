@@ -1,8 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { lazy, Suspense, useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
 import { connectLocal } from './live-client'
-import IntegratedWorkspace from '../integration/IntegratedWorkspace'
+import { invalidatePendingExports } from '../integration/live-export'
 import './live.css'
+
+const IntegratedWorkspace = lazy(() => import('../integration/IntegratedWorkspace'))
 
 const message=(e:unknown)=>e instanceof Error?e.message:String(e)
 const setup=(()=>{
@@ -15,33 +17,94 @@ function Login({connection}:{connection:Connection}) {
   const [email,setEmail]=useState(''),[password,setPassword]=useState('')
   const [owner,setOwner]=useState<string|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false)
   const locked=useRef(false)
+  const epoch=useRef(0)
+  const activeOwner=useRef<string|null>(null)
+
   useEffect(()=>{
-    const {data:{subscription}}=connection.client.auth.onAuthStateChange((event)=>{if(event==='SIGNED_OUT'){setOwner(null);setPassword('')}})
-    return ()=>subscription.unsubscribe()
+    function clearSession() {
+      epoch.current++
+      activeOwner.current=null
+      invalidatePendingExports()
+      setOwner(null)
+      setPassword('')
+    }
+    const {data:{subscription}}=connection.client.auth.onAuthStateChange((event,session)=>{
+      if(event==='SIGNED_OUT' || (activeOwner.current!==null && session?.user.id!==activeOwner.current)) clearSession()
+    })
+    // A restored browser history entry must not restore a private owner workspace.
+    const pageHide=()=>clearSession()
+    const pageShow=(event:PageTransitionEvent)=>{if(event.persisted)window.location.reload()}
+    window.addEventListener('pagehide',pageHide)
+    window.addEventListener('pageshow',pageShow)
+    return ()=>{
+      subscription.unsubscribe()
+      window.removeEventListener('pagehide',pageHide)
+      window.removeEventListener('pageshow',pageShow)
+    }
   },[connection])
+
+  // Recheck owner authorization when returning to this tab, without discarding
+  // an in-progress form for a successful check. The server checks every RPC too.
+  useEffect(()=>{
+    if(!owner)return
+    let active=true
+    async function check() {
+      try {
+        if(await connection.api.isOwner())return
+      } catch { /* fail closed if the owner cannot be verified */ }
+      if(!active || activeOwner.current!==owner)return
+      epoch.current++
+      activeOwner.current=null
+      invalidatePendingExports()
+      setOwner(null)
+      setPassword('')
+      setError('Owner access could not be verified. Please sign in again.')
+    }
+    const onVisible=()=>{if(document.visibilityState==='visible')void check()}
+    document.addEventListener('visibilitychange',onVisible)
+    return()=>{active=false;document.removeEventListener('visibilitychange',onVisible)}
+  },[connection,owner])
+
   async function login(e:FormEvent<HTMLFormElement>) {
     e.preventDefault()
     if(locked.current)return
     locked.current=true;setBusy(true);setError('')
+    const attempt=++epoch.current
     try {
       const result=await connection.client.auth.signInWithPassword({email:email.trim(),password})
-      if(result.error)throw result.error
+      if(result.error)throw new Error('Sign-in failed. Check your local email and password.')
       if(!result.data.user||!await connection.api.isOwner()) {
         throw new Error('This account is not the provisioned Loan POS owner.')
       }
+      if(epoch.current!==attempt)return
+      activeOwner.current=result.data.user.id
       setOwner(result.data.user.id)
     }catch(e){
+      if(epoch.current!==attempt)return
       await connection.client.auth.signOut({scope:'local'}).catch(()=>undefined)
+      invalidatePendingExports()
       setError(message(e))
     }
     finally{setPassword('');setBusy(false);locked.current=false}
   }
   async function logout() {
+    if(locked.current)return
+    locked.current=true
+    setBusy(true)
+    epoch.current++
+    activeOwner.current=null
+    invalidatePendingExports()
     setOwner(null)
-    const {error}=await connection.client.auth.signOut({scope:'local'})
-    if(error)setError('Sign out: '+error.message)
+    setPassword('')
+    setError('')
+    try {
+      const {error}=await connection.client.auth.signOut({scope:'local'})
+      if(error)setError('Local workspace closed, but sign-out could not be verified. Reload before signing in again.')
+    }catch{
+      setError('Local workspace closed, but sign-out could not be verified. Reload before signing in again.')
+    }finally{locked.current=false;setBusy(false)}
   }
-  if(owner)return <IntegratedWorkspace connection={connection} owner={owner} onLogout={()=>void logout()}/>
+  if(owner)return <Suspense fallback={<p className="p-8" role="status">Loading owner workspace…</p>}><IntegratedWorkspace connection={connection} owner={owner} onLogout={()=>void logout()}/></Suspense>
   return <div className="lp-login"><section className="lp-panel">
     <div className="lp-brand"><span>LP</span><div>Loan POS<small>Local database</small></div></div>
     <h1>Owner sign in</h1><p>Sign in with the verified owner account created in local Supabase Studio.</p>

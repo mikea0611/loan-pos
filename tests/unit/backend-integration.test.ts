@@ -93,5 +93,5 @@ describe('Form contracts and exact display',()=>{
   it('does not round large decimal strings via floating point',()=>expect(peso('999999999999.99')).toBe('₱999,999,999,999.99'))
   it('shows negative and zero exact money',()=>{expect(peso('-0.01')).toBe('-₱0.01');expect(peso('0')).toBe('₱0.00')})
   it('prevents formula injection while preserving numeric negatives',()=>{expect(csvCell('=SUM(A1:A2)')).toBe('"\'=SUM(A1:A2)"');expect(csvCell('-10.25')).toBe('"-10.25"')})
-  it('does not expose unsupported settlement or refund actions',()=>expect((['Loans','Payments','Capital & Cash Flow','Settings'] as const).flatMap(m=>commands(m,fixture())).some(c=>/settlement|refund|void|reversal/.test(c.name))).toBe(false))
+  it('keeps unsupported partial refunds, unrestricted posting edits and rescheduling gated',()=>expect((['Loans','Payments','Capital & Cash Flow','Settings'] as const).flatMap(m=>commands(m,fixture())).some(c=>['partial_refund','edit_ledger','reschedule_loan','refund_settlement'].includes(c.name))).toBe(false))
 })

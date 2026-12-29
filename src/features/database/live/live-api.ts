@@ -8,7 +8,8 @@ export const tableNames = [
   'advance_allocations','advance_recognitions','payment_receipts','financial_transactions',
   'financial_transaction_items','lp_financial_summary','lp_reconciliation_status','reconciliation_resolutions',
   'lp_source_checks','payment_methods','expense_categories','settings','notification_preferences',
-  'reminders','activity_logs','early_settlements',
+  'reminders','activity_logs','early_settlements','settlement_items','settlement_advance_recognitions',
+  'settlement_adjustments','payment_adjustments','payment_adjustment_items','financial_adjustments','reconciliation_adjustments',
 ] as const
 export type TableName = typeof tableNames[number]
 export type Snapshot = Record<TableName, Row[]> & { today: string; revision: string }

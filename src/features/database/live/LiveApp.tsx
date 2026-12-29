@@ -46,16 +46,16 @@ function DataTable({section,snapshot,module,onReceipt}:{section:Section;snapshot
       <input aria-label={'Search '+section.title} placeholder="Search records" value={search} onChange={e=>{setSearch(e.target.value);setPage(1)}} />
       {dateColumn&&<><label>From <input type="date" value={from} onChange={e=>{setFrom(e.target.value);setPage(1)}} /></label><label>To <input type="date" value={to} onChange={e=>{setTo(e.target.value);setPage(1)}} /></label></>}
     </div>
-    {rows.length===0?<p className="lp-muted">No matching database records.</p>:<div className="lp-table-scroll"><table><thead><tr>{section.columns.map(c=><th key={c.key}>{c.label}</th>)}{section.table==='payment_receipts'&&<th>Receipt</th>}</tr></thead>
-      <tbody>{rows.slice((current-1)*15,current*15).map((row,index)=><tr key={String(row.id??row.reference??row.key??index)}>{section.columns.map(c=><td key={c.key}>{cell(row,c,snapshot)}</td>)}{section.table==='payment_receipts'&&<td><button type="button" onClick={()=>onReceipt(row)}>View</button></td>}</tr>)}</tbody>
+    {rows.length===0?<p className="lp-muted">No matching database records.</p>:<div className="lp-table-scroll"><table><thead><tr>{section.columns.map(c=><th key={c.key}>{c.label}</th>)}{['payment_receipts','early_settlements'].includes(section.table)&&<th>Document</th>}</tr></thead>
+      <tbody>{rows.slice((current-1)*15,current*15).map((row,index)=><tr key={String(row.id??row.reference??row.key??index)}>{section.columns.map(c=><td key={c.key}>{cell(row,c,snapshot)}</td>)}{['payment_receipts','early_settlements'].includes(section.table)&&<td><button type="button" disabled={section.table==='early_settlements'&&!row.acknowledgment_snapshot} onClick={()=>onReceipt(row)}>View</button></td>}</tr>)}</tbody>
     </table></div>}
     <div className="lp-panel-head lp-muted"><span>{rows.length} records · Page {current} of {pages}</span><div className="lp-toolbar"><button type="button" disabled={current<=1} onClick={()=>setPage(current-1)}>Previous</button><button type="button" disabled={current>=pages} onClick={()=>setPage(current+1)}>Next</button></div></div>
   </section>
 }
 
 const metrics=[['expected_cash','Expected cash'],['initial_capital','Initial investment'],['additional_capital','Additional capital'],['net_capital','Net contributed capital'],['lifetime_invested','Lifetime invested capital'],['principal_recovered','Principal recovered'],['outstanding_principal','Outstanding principal'],['actual_profit','Actual profit'],['projected_profit','Projected profit'],['undistributed_profit','Undistributed profit'],['unrecognized_advance','Unrecognized advances'],['consistency_difference','Consistency difference']] as const
-const effectMoney = new Set(['principal','agreed_interest','agreed_payable','first_installment','last_installment','regular_amount','advance_amount','penalty_amount','total_received','cash_delta','expected_cash','actual_cash','discrepancy','amount','principal_due','interest_due','principal_paid','interest_paid','penalty_assessed','penalty_paid','remaining_amount'])
-const effectKeys = ['reference','status','principal','agreed_interest','agreed_payable','installment_count','first_installment','last_installment','release_date','payment_date','regular_amount','advance_amount','penalty_amount','total_received','method_label','external_reference','kind','effective_date','cash_delta','expected_cash','actual_cash','discrepancy','amount','remaining_amount','penalty_assessed','penalty_paid','count','resolution_type']
+const effectMoney = new Set(['principal','agreed_interest','agreed_payable','first_installment','last_installment','regular_amount','advance_amount','penalty_amount','total_received','cash_delta','expected_cash','actual_cash','discrepancy','amount','principal_due','interest_due','principal_paid','interest_paid','penalty_assessed','penalty_paid','remaining_amount','principal_before','interest_before','principal_waiver','interest_waiver','advance_applied','cash_required','penalty_due','actual_refund','settlement_amount'])
+const effectKeys = ['reference','status','principal','agreed_interest','agreed_payable','installment_count','first_installment','last_installment','release_date','payment_date','regular_amount','advance_amount','penalty_amount','total_received','method_label','external_reference','kind','effective_date','cash_delta','expected_cash','actual_cash','discrepancy','amount','remaining_amount','penalty_assessed','penalty_paid','count','resolution_type','settlement_amount','principal_before','interest_before','principal_waiver','interest_waiver','advance_applied','cash_required','penalty_due','adjustment_type','actual_refund','action','reason']
 function ReviewPanel({pending,confirmation,setConfirmation,onCommit,onCancel,busy}:{pending:Pending;confirmation:boolean;setConfirmation:(value:boolean)=>void;onCommit:()=>void;onCancel:()=>void;busy:boolean}) {
   const {review}=pending
   return <div className="lp-review">
@@ -70,6 +70,11 @@ function ReviewPanel({pending,confirmation,setConfirmation,onCommit,onCancel,bus
       const list=review.effect[key]
       return Array.isArray(list)&&list.length>0?<div key={key}><h3>{key==='allocations'?'Regular / penalty allocation':'Future advance reservations'}</h3><ul>{list.map((r:Row,i:number)=><li key={i}>{display(r.due_date)} · {key==='allocations'?'Principal '+peso(r.principal)+' / Interest '+peso(r.interest)+' / Penalty '+peso(r.penalty):peso(r.amount)}</li>)}</ul></div>:null
     })}
+    {['settlement_allocations','adjustment_items'].map(key=>{
+      const list=review.effect[key]
+      return Array.isArray(list)&&list.length>0?<div key={key}><h3>{key.replace(/_/g,' ')}</h3><div className="lp-table-scroll"><table><thead><tr>{Object.keys(list[0] as Row).filter(k=>!k.endsWith('_id')).map(k=><th key={k}>{k.replace(/_/g,' ')}</th>)}</tr></thead><tbody>{list.map((r:Row,i:number)=><tr key={i}>{Object.entries(r).filter(([k])=>!k.endsWith('_id')).map(([k,v])=><td key={k}>{display(v)}</td>)}</tr>)}</tbody></table></div></div>:null
+    })}
+    {!!review.effect.replacement&&<h3>Replacement payment: {display((review.effect.replacement as Row).total_received)} PHP</h3>}
     <label className="lp-confirm"><input type="checkbox" checked={confirmation} disabled={busy} onChange={e=>setConfirmation(e.target.checked)}/> I have reviewed the inputs and financial effect and authorize this local test transaction.</label>
     <div className="lp-toolbar"><button type="button" disabled={busy} onClick={onCancel}>Return to form</button><button type="button" className="lp-primary" disabled={!confirmation||busy} onClick={onCommit}>{busy?'Working…':'Confirm and save'}</button></div>
   </div>
@@ -129,13 +134,14 @@ function CommandForm({command,connection,owner,onSaved,onWorking,disabled}:{comm
 }
 
 function Receipt({row,onClose}:{row:Row;onClose:()=>void}) {
-  const snap=row.issuance_snapshot
+  const settlement=Boolean(row.acknowledgment_snapshot)
+  const snap=row.issuance_snapshot??row.acknowledgment_snapshot
   const data=typeof snap==='object'&&snap!==null&&!Array.isArray(snap)?snap as Row:{}
-  return <div className="lp-receipt-overlay" role="dialog" aria-modal="true" aria-label="Receipt issuance snapshot">
-    <section className="lp-receipt lp-panel"><div className="lp-panel-head lp-no-print"><button type="button" onClick={onClose}>Close</button><button type="button" onClick={()=>window.print()}>Print / Save PDF</button></div>
-    <h2>Payment receipt · {display(row.reference)}</h2><p>LOCAL TEST — NOT AN OFFICIAL RECEIPT</p><p>Status: {display(row.status)}</p>
-    <dl className="lp-detail">{Object.entries(data).map(([k,v])=><div key={k}><dt>{k.replace(/_/g,' ')}</dt><dd>{['regular','advance','penalty','total'].includes(k)?peso(v):display(v)}</dd></div>)}</dl>
-    <p>Issued: {display(row.issued_at)}</p></section>
+  return <div className="lp-receipt-overlay" role="dialog" aria-modal="true" aria-label="Original document snapshot">
+    <section className="lp-receipt lp-panel"><div className="lp-panel-head lp-no-print"><button type="button" onClick={onClose}>Close</button><button type="button" onClick={()=>window.print()}>Print / Save PDF</button><button type="button" onClick={()=>{const url=URL.createObjectURL(new Blob([JSON.stringify({reference:row.reference,current_status:row.status,original_snapshot:data},null,2)],{type:'application/json'}));const link=document.createElement('a');link.href=url;link.download=String(row.reference)+'.json';link.click();window.setTimeout(()=>URL.revokeObjectURL(url),1000)}}>Save snapshot</button></div>
+    <h2>{settlement?'Settlement acknowledgment':'Payment receipt'} · {display(row.reference)}</h2><p>LOCAL TEST — NOT AN OFFICIAL RECEIPT</p><p>Status: {display(row.status)}</p>
+    <dl className="lp-detail">{Object.entries(data).map(([k,v])=><div key={k}><dt>{k.replace(/_/g,' ')}</dt><dd>{['regular','advance','penalty','total','settlement','principal_before','interest_before','principal_waiver','interest_waiver','advance_applied','cash_received'].includes(k)?peso(v):display(v)}</dd></div>)}</dl>
+    <p>Issued: {display(row.issued_at??row.completed_at)}</p></section>
   </div>
 }
 
@@ -187,7 +193,7 @@ function OwnerWorkspace({connection,owner,onLogout}:{connection:Connection;owner
           {command&&<CommandForm key={command.name+':'+version} command={command} connection={connection} owner={owner} onSaved={saved} onWorking={setWorking} disabled={loading}/>}
         </section>}
         {sections(module).map(section=><DataTable key={section.table} section={section} snapshot={snapshot} module={module} onReceipt={setReceipt}/>)}
-        {module==='Overview'&&<div className="lp-panel"><h2>Review required before production</h2><p>Settlements, refunds, voids, corrections, rescheduling, financial reversals, document uploads, Excel import, backup/restore and automatic notification delivery remain gated. Existing demo screens stay available separately.</p></div>}
+        {module==='Overview'&&<div className="lp-panel"><h2>Review required before production</h2><p>Independent settlement, payment, finance and count adjustments are available for testing. Dependent reversals, partial refunds, settlement cash refunds, rescheduling, document uploads, Excel import, backup/restore and automatic notification delivery remain gated. Existing demo screens stay available separately.</p></div>}
       </>}
     </main>
     {receipt&&<Receipt row={receipt} onClose={()=>setReceipt(null)}/>}

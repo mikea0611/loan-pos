@@ -1,3 +1,4 @@
+import type { DateFormat } from '@/features/settings/types/settings.types'
 
 import {
   UserRoundPlus,
@@ -21,6 +22,7 @@ import type {
 } from '../types/dashboard.types'
 
 interface DashboardActivityItemProps {
+  dateFormat?: DateFormat
   activity: DashboardActivity
 }
 
@@ -61,6 +63,7 @@ const activityStyles: Record<
 
 export default function DashboardActivityItem({
   activity,
+  dateFormat,
 }: DashboardActivityItemProps) {
   const style = activityStyles[activity.type]
 
@@ -105,7 +108,7 @@ export default function DashboardActivityItem({
           dateTime={activity.timestamp}
           className="block text-xs text-muted-foreground"
         >
-          {formatDateTime(activity.timestamp)}
+          {formatDateTime(activity.timestamp, dateFormat)}
         </time>
 
       </div>

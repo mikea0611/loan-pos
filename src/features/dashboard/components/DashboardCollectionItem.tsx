@@ -1,3 +1,4 @@
+import type { DateFormat } from '@/features/settings/types/settings.types'
 
 import { Wallet } from 'lucide-react'
 import { useNavigate } from 'react-router-dom'
@@ -20,6 +21,7 @@ import type {
 } from '../types/dashboard.types'
 
 interface DashboardCollectionItemProps {
+  dateFormat?: DateFormat
   collection: DashboardCollection
   asOfDate: string
   showOverdueDays?: boolean
@@ -28,6 +30,7 @@ interface DashboardCollectionItemProps {
 export default function DashboardCollectionItem({
   collection,
   asOfDate,
+  dateFormat,
   showOverdueDays = false,
 }: DashboardCollectionItemProps) {
   const navigate = useNavigate()
@@ -67,7 +70,7 @@ export default function DashboardCollectionItem({
           <p className="text-xs text-muted-foreground">
             {collection.loanCode}
             {' · '}
-            {formatDate(collection.dueDate)}
+            {formatDate(collection.dueDate, dateFormat)}
           </p>
         </div>
 

@@ -1,3 +1,4 @@
+import type { DateFormat } from '@/features/settings/types/settings.types'
 
 import { CalendarDays } from 'lucide-react'
 
@@ -5,11 +6,13 @@ import PageHeader from '@/components/shared/PageHeader'
 import { formatDate } from '@/utils/formatters'
 
 interface DashboardHeaderProps {
+  dateFormat?: DateFormat
   asOfDate: string
 }
 
 export default function DashboardHeader({
   asOfDate,
+  dateFormat,
 }: DashboardHeaderProps) {
   return (
     <PageHeader
@@ -22,7 +25,7 @@ export default function DashboardHeader({
             aria-hidden="true"
           />
 
-          <span>{formatDate(asOfDate)}</span>
+          <span>{formatDate(asOfDate, dateFormat)}</span>
         </div>
       }
     />

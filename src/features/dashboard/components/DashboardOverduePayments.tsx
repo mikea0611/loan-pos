@@ -1,3 +1,4 @@
+import type { DateFormat } from '@/features/settings/types/settings.types'
 
 import {
   ClockAlert,
@@ -32,6 +33,7 @@ import type {
 } from '../types/dashboard.types'
 
 interface DashboardOverduePaymentsProps {
+  dateFormat?: DateFormat
   collections: DashboardCollection[]
   asOfDate: string
 }
@@ -41,6 +43,7 @@ const DISPLAY_LIMIT = 5
 export default function DashboardOverduePayments({
   collections,
   asOfDate,
+  dateFormat,
 }: DashboardOverduePaymentsProps) {
   const overdueCollections = collections
     .filter(
@@ -155,6 +158,7 @@ export default function DashboardOverduePayments({
                     key={collection.id}
                     collection={collection}
                     asOfDate={asOfDate}
+                    dateFormat={dateFormat}
                     showOverdueDays
                   />
                 ),

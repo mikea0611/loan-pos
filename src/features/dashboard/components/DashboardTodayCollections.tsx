@@ -1,3 +1,4 @@
+import type { DateFormat } from '@/features/settings/types/settings.types'
 
 import {
   CalendarDays,
@@ -35,8 +36,10 @@ import type {
 } from '../types/dashboard.types'
 
 interface DashboardTodayCollectionsProps {
+  dateFormat?: DateFormat
   collections: DashboardCollection[]
   asOfDate: string
+  creditedLabel?: string
 }
 
 const DISPLAY_LIMIT = 5
@@ -44,6 +47,8 @@ const DISPLAY_LIMIT = 5
 export default function DashboardTodayCollections({
   collections,
   asOfDate,
+  dateFormat,
+  creditedLabel = 'Collected Today',
 }: DashboardTodayCollectionsProps) {
   const todayCollections = collections.filter(
     (collection) =>
@@ -92,7 +97,7 @@ export default function DashboardTodayCollections({
               </CardTitle>
 
               <CardDescription>
-                {formatDate(asOfDate)}
+                {formatDate(asOfDate, dateFormat)}
               </CardDescription>
             </div>
 
@@ -123,7 +128,7 @@ export default function DashboardTodayCollections({
 
             <div className="space-y-2 rounded-lg border border-green-200 bg-green-50 p-3">
               <p className="text-xs text-green-700">
-                Collected Today
+                {creditedLabel}
               </p>
 
               <p className="break-words text-lg font-semibold text-green-700 tabular-nums">
@@ -159,6 +164,7 @@ export default function DashboardTodayCollections({
                     key={collection.id}
                     collection={collection}
                     asOfDate={asOfDate}
+                    dateFormat={dateFormat}
                   />
                 ),
               )}

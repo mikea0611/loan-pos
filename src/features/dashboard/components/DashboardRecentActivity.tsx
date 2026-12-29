@@ -1,3 +1,4 @@
+import type { DateFormat } from '@/features/settings/types/settings.types'
 
 import {
   History,
@@ -25,6 +26,7 @@ import type {
 } from '../types/dashboard.types'
 
 interface DashboardRecentActivityProps {
+  dateFormat?: DateFormat
   activities: DashboardActivity[]
 }
 
@@ -32,6 +34,7 @@ const DISPLAY_LIMIT = 5
 
 export default function DashboardRecentActivity({
   activities,
+  dateFormat,
 }: DashboardRecentActivityProps) {
   const sortedActivities = [...activities].sort(
     (a, b) =>
@@ -86,6 +89,7 @@ export default function DashboardRecentActivity({
                 <DashboardActivityItem
                   key={activity.id}
                   activity={activity}
+                  dateFormat={dateFormat}
                 />
               ))}
             </ul>

@@ -1,0 +1,46 @@
+.lp-app,.lp-login{color:#19332a;background:#f3f7f5;min-height:100vh;font-family:Inter,system-ui,sans-serif;font-size:14px}
+.lp-app{display:grid;grid-template-columns:228px minmax(0,1fr)}
+.lp-sidebar{background:#123f32;color:#f4f9f6;padding:24px 14px;display:flex;flex-direction:column;gap:24px;position:sticky;top:0;height:100vh}
+.lp-brand{display:flex;gap:12px;align-items:center;font-size:18px;font-weight:700}
+.lp-brand>span{display:grid;place-items:center;background:#d7efe2;color:#16533a;border-radius:12px;width:42px;height:42px;font-weight:800}
+.lp-brand small{display:block;font-size:12px;font-weight:400;opacity:.8}
+.lp-sidebar nav{display:grid;gap:5px}
+.lp-sidebar button{color:inherit;text-align:left;border:1px solid transparent;background:transparent}
+.lp-sidebar button.lp-active{background:#d7efe2;color:#16432f;font-weight:650}
+.lp-sidebar>button{margin-top:auto;border-color:#50816f}
+.lp-content{padding:28px;min-width:0;display:flex;flex-direction:column;gap:18px}
+.lp-app h1,.lp-login h1{font-size:28px;line-height:1.2;font-weight:750;margin:0}
+.lp-app h2,.lp-login h2{font-size:17px;font-weight:650;margin:0}
+.lp-app h3{font-size:15px;font-weight:650;margin:12px 0 4px}
+.lp-kicker{color:#47715c;font-size:12px;margin:0 0 5px}
+.lp-panel{border:1px solid #d7e4dc;border-radius:13px;background:white;padding:18px;display:flex;flex-direction:column;gap:14px;min-width:0}
+.lp-panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.lp-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(185px,1fr));gap:12px}
+.lp-metrics strong{font-size:22px;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+.lp-metrics span{color:#517062}
+.lp-toolbar{display:flex;align-items:end;gap:9px;flex-wrap:wrap}
+.lp-fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(225px,1fr));gap:13px;margin-bottom:15px}
+.lp-app label,.lp-login label{display:flex;flex-direction:column;gap:5px;font-weight:550;min-width:0}
+.lp-app input:not([type=checkbox]),.lp-app select,.lp-app textarea,.lp-login input{background:white;border:1px solid #bacdc0;border-radius:7px;padding:9px;color:#173728;min-width:0;width:100%}
+.lp-app button,.lp-login button{border:1px solid #b4c9b9;background:#fff;color:#214b36;border-radius:7px;padding:9px 13px;font-weight:600;cursor:pointer}
+.lp-app button:disabled,.lp-login button:disabled{opacity:.5;cursor:not-allowed}
+.lp-app .lp-primary,.lp-login .lp-primary{background:#18704a;color:white;border-color:#18704a}
+.lp-app button:focus-visible,.lp-app input:focus-visible,.lp-app select:focus-visible,.lp-login input:focus-visible{outline:2px solid #268451;outline-offset:2px}
+.lp-table-scroll{overflow-x:auto}
+.lp-app table{border-collapse:collapse;width:100%;font-size:13px}
+.lp-app th,.lp-app td{border-bottom:1px solid #e2eae4;padding:10px;text-align:left;vertical-align:top;max-width:320px;overflow-wrap:anywhere}
+.lp-app th{background:#f4f8f5;white-space:nowrap;font-weight:650}
+.lp-app .lp-muted,.lp-login .lp-muted{color:#587166;font-size:13px}
+.lp-warning,.lp-error,.lp-success{padding:12px 14px;border-radius:8px;overflow-wrap:anywhere}
+.lp-warning{background:#fff5df;color:#80550a}.lp-error{background:#feeeee;color:#a02222}.lp-success{background:#e1f3e7;color:#17613c}
+.lp-review{display:flex;flex-direction:column;gap:12px;border:1px solid #b8d8c5;padding:14px;border-radius:9px;background:#f8fcf9}
+.lp-detail{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:10px;margin:0}
+.lp-detail dt{color:#52695d;text-transform:capitalize}.lp-detail dd{margin:3px 0;font-weight:600;overflow-wrap:anywhere}
+.lp-app .lp-confirm{display:flex;flex-direction:row;align-items:start;gap:10px;font-weight:500}
+.lp-login{display:grid;place-items:center;padding:24px}
+.lp-login>.lp-panel{width:min(100%,430px);padding:28px}
+.lp-login form{display:flex;flex-direction:column;gap:16px}
+.lp-receipt-overlay{position:fixed;inset:0;background:#0008;display:grid;place-items:center;z-index:100;padding:16px;overflow:auto}
+.lp-receipt{width:min(100%,630px);max-height:90vh;overflow:auto}
+@media(max-width:850px){.lp-app{grid-template-columns:1fr}.lp-sidebar{position:static;height:auto;padding:12px;gap:12px}.lp-sidebar nav{display:flex;overflow:auto}.lp-sidebar nav button{white-space:nowrap}.lp-sidebar>button{margin:0}.lp-content{padding:16px}}
+@media print{.lp-sidebar,.lp-no-print,.lp-content{display:none!important}.lp-receipt-overlay{position:static;background:white;padding:0;display:block}.lp-receipt{border:0;width:100%;max-height:none;overflow:visible}.lp-app{display:block;background:white}}

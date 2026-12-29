@@ -1,4 +1,6 @@
 
+import { useState } from 'react'
+
 import {
   Link,
   useParams,
@@ -7,8 +9,6 @@ import {
 import {
   ArrowLeft,
   UserRound,
-  FileText,
-  ReceiptText,
 } from 'lucide-react'
 
 import { Button } from '@/components/ui/button'
@@ -46,21 +46,49 @@ import BorrowerProfileDocuments
 import BorrowerActiveLoans
   from './components/BorrowerActiveLoans'
 
+import BorrowerLoanHistory
+  from './components/BorrowerLoanHistory'
+
+import BorrowerPaymentHistory
+  from './components/BorrowerPaymentHistory'
+
+import BorrowerManagementDialogs
+  from './components/BorrowerManagementDialogs'
+
+import BorrowerManagementHistory
+  from './components/BorrowerManagementHistory'
+
+import BorrowerStatementDialog
+  from './components/BorrowerStatementDialog'
+
 import {
   useBorrowers,
 } from './hooks/useBorrowers'
 
 import {
   borrowerActiveLoansMockData,
+  borrowerLoanHistoryMockData,
 } from './data/borrower-loans.mock'
+
+import {
+  borrowerPaymentHistoryMockData,
+} from './data/borrower-payments.mock'
 
 import {
   findBorrowerByCode,
   getBorrowerActiveLoans,
 } from './utils/borrower-profile.utils'
 
+import {
+  getBorrowerLoanHistory,
+  getBorrowerPaymentHistory,
+} from './utils/borrower-history.utils'
+
 export default function BorrowerProfilePage() {
   const { borrowerCode } = useParams()
+
+  const [statementOpen, setStatementOpen] =
+    useState(false)
 
   const { borrowers } = useBorrowers()
 
@@ -108,6 +136,17 @@ export default function BorrowerProfilePage() {
     borrower.borrowerCode,
   )
 
+  const loanHistory = getBorrowerLoanHistory(
+    borrowerLoanHistoryMockData,
+    borrower.borrowerCode,
+  )
+
+  const paymentHistory =
+    getBorrowerPaymentHistory(
+      borrowerPaymentHistoryMockData,
+      borrower.borrowerCode,
+    )
+
   return (
     <div
       key={borrower.id}
@@ -128,6 +167,9 @@ export default function BorrowerProfilePage() {
 
       <BorrowerProfileHeader
         borrower={borrower}
+        onStatementClick={() =>
+          setStatementOpen(true)
+        }
       />
 
       <Tabs
@@ -178,34 +220,52 @@ export default function BorrowerProfilePage() {
           <BorrowerActiveLoans
             loans={activeLoans}
             borrowerCode={borrower.borrowerCode}
-            isArchived={borrower.status === 'Archived'}
+            isArchived={
+              borrower.status === 'Archived'
+            }
+          />
+
+          <BorrowerManagementHistory
+            borrower={borrower}
           />
         </TabsContent>
 
-        <TabsContent value="loans">
-          <Card>
-            <CardContent className="py-8">
-              <EmptyState
-                icon={FileText}
-                title="Loan History"
-                description="The complete loan history interface will be implemented in Phase 6.2.7."
-              />
-            </CardContent>
-          </Card>
+        <TabsContent
+          value="loans"
+          className="min-w-0"
+        >
+          <BorrowerLoanHistory
+            borrower={borrower}
+            loans={loanHistory}
+          />
         </TabsContent>
 
-        <TabsContent value="payments">
-          <Card>
-            <CardContent className="py-8">
-              <EmptyState
-                icon={ReceiptText}
-                title="Payment History"
-                description="The complete borrower payment history will be implemented in Phase 6.2.7."
-              />
-            </CardContent>
-          </Card>
+        <TabsContent
+          value="payments"
+          className="min-w-0"
+        >
+          <BorrowerPaymentHistory
+            loans={loanHistory}
+            payments={paymentHistory}
+          />
         </TabsContent>
       </Tabs>
+
+      {/* Borrower Management Dialogs */}
+
+      <BorrowerManagementDialogs
+        borrower={borrower}
+      />
+
+      {/* Borrower Statement Dialog */}
+
+      <BorrowerStatementDialog
+        borrower={borrower}
+        loans={loanHistory}
+        payments={paymentHistory}
+        open={statementOpen}
+        onOpenChange={setStatementOpen}
+      />
     </div>
   )
 }

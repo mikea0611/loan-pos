@@ -1,4 +1,6 @@
+
 import { Link } from 'react-router-dom'
+
 import {
   MoreHorizontal,
   Eye,
@@ -39,6 +41,12 @@ export default function BorrowerRowActions({
   const archiveEligible =
     canArchiveBorrower(borrower)
 
+  const encodedCode =
+    encodeURIComponent(borrower.borrowerCode)
+
+  const profilePath =
+    `/borrowers/${encodedCode}`
+
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
@@ -60,21 +68,31 @@ export default function BorrowerRowActions({
         align="end"
         className="w-56"
       >
-        <DropdownMenuItem disabled>
-          <Eye className="size-4" />
-          View Profile
+        <DropdownMenuItem asChild>
+          <Link to={profilePath}>
+            <Eye className="size-4" />
+            View Profile
+          </Link>
         </DropdownMenuItem>
 
         {!isArchived && (
           <>
-            <DropdownMenuItem disabled>
-              <Pencil className="size-4" />
-              Edit Borrower
+            <DropdownMenuItem asChild>
+              <Link
+                to={`${profilePath}?action=edit`}
+              >
+                <Pencil className="size-4" />
+                Edit Borrower
+              </Link>
             </DropdownMenuItem>
 
-            <DropdownMenuItem disabled>
-              <FilePlus2 className="size-4" />
-              Create Loan
+            <DropdownMenuItem asChild>
+              <Link
+                to={`/loans?action=create&borrower=${encodedCode}`}
+              >
+                <FilePlus2 className="size-4" />
+                Create Loan
+              </Link>
             </DropdownMenuItem>
           </>
         )}
@@ -82,24 +100,34 @@ export default function BorrowerRowActions({
         <DropdownMenuSeparator />
 
         {isArchived ? (
-          <DropdownMenuItem disabled>
-            <ArchiveRestore className="size-4" />
-            Restore Borrower
+          <DropdownMenuItem asChild>
+            <Link
+              to={`${profilePath}?action=restore`}
+            >
+              <ArchiveRestore className="size-4" />
+              Restore Borrower
+            </Link>
           </DropdownMenuItem>
         ) : (
-          <DropdownMenuItem disabled>
-            <Archive className="size-4" />
+          <DropdownMenuItem asChild>
+            <Link
+              to={`${profilePath}?action=archive`}
+            >
+              <Archive className="size-4" />
 
-            {archiveEligible
-              ? 'Archive Borrower'
-              : 'Archive Unavailable'}
+              {archiveEligible
+                ? 'Archive Borrower'
+                : 'Archive Unavailable'}
+            </Link>
           </DropdownMenuItem>
         )}
 
-        <div className="px-2 py-1.5 text-xs text-muted-foreground">
-          Actions will be enabled in later
-          development steps.
-        </div>
+        {!isArchived && !archiveEligible && (
+          <div className="px-2 py-1.5 text-xs text-muted-foreground">
+            Resolve active loans and outstanding
+            balances before archiving.
+          </div>
+        )}
       </DropdownMenuContent>
     </DropdownMenu>
   )

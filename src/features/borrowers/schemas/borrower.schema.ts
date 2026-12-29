@@ -60,3 +60,15 @@ export const borrowerFormDefaults: BorrowerFormValues = {
   address: '',
   remarks: '',
 }
+
+
+export const borrowerArchiveSchema = z.object({
+  reason: z
+    .string()
+    .trim()
+    .min(1, 'Please provide a reason for archiving.')
+    .max(500, 'Reason must not exceed 500 characters.'),
+})
+
+export type BorrowerArchiveFormValues =
+  z.infer<typeof borrowerArchiveSchema>

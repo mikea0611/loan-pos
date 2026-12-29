@@ -1,4 +1,6 @@
 
+import { Link } from 'react-router-dom'
+
 import {
   Table,
   TableBody,
@@ -76,7 +78,12 @@ export default function BorrowersTable({
               <TableCell className="py-4">
                 <div className="space-y-1">
                   <p className="max-w-[240px] whitespace-normal break-words font-medium">
-                    {borrower.fullName}
+                    <Link
+                      to={`/borrowers/${encodeURIComponent(borrower.borrowerCode)}`}
+                      className="break-words font-medium transition-colors hover:text-primary hover:underline focus-visible:outline-2 focus-visible:outline-primary"
+                    >
+                      {borrower.fullName}
+                    </Link>
                   </p>
 
                   <p className="text-xs text-muted-foreground">

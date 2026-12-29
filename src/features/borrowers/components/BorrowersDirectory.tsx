@@ -20,6 +20,9 @@ import BorrowersToolbar from './BorrowersToolbar'
 import BorrowersTable from './BorrowersTable'
 import BorrowerMobileCard from './BorrowerMobileCard'
 
+import BorrowerDirectoryExportDialog
+  from './BorrowerDirectoryExportDialog'
+
 import {
   calculateBorrowersSummary,
   filterBorrowers,
@@ -37,6 +40,10 @@ import type {
   BorrowerSort,
   BorrowerPageSize,
 } from '../types/borrower.types'
+
+import type {
+  BorrowerDirectoryExportFilters,
+} from '../types/borrower-statement.types'
 
 interface BorrowersDirectoryProps {
   borrowers: BorrowerDirectoryRecord[]
@@ -77,8 +84,9 @@ export default function BorrowersDirectory({
   const [pageSize, setPageSize] =
     useState<BorrowerPageSize>(10)
 
-  // Overall counts remain independent
-  // of the selected search and filter.
+  const [exportOpen, setExportOpen] =
+    useState(false)
+
   const summary =
     calculateBorrowersSummary(borrowers)
 
@@ -107,6 +115,13 @@ export default function BorrowersDirectory({
 
   const hasSearch =
     searchTerm.trim().length > 0
+
+  const exportFilters:
+    BorrowerDirectoryExportFilters = {
+      filter,
+      searchTerm,
+      sort,
+    }
 
   function handleFilterChange(
     value: BorrowerFilter,
@@ -142,7 +157,6 @@ export default function BorrowersDirectory({
       className="min-w-0"
     >
       <Card className="min-w-0 shadow-sm">
-
         <CardHeader>
           <CardTitle
             id="borrower-directory-heading"
@@ -158,8 +172,8 @@ export default function BorrowersDirectory({
         </CardHeader>
 
         <CardContent className="min-w-0 space-y-4">
-
           {/* Status Filters */}
+
           <BorrowerFilterTabs
             filter={filter}
             summary={summary}
@@ -167,17 +181,21 @@ export default function BorrowersDirectory({
           />
 
           {/* Search and Sorting */}
+
           <BorrowersToolbar
             searchTerm={searchTerm}
             sort={sort}
             onSearchChange={handleSearchChange}
             onSortChange={handleSortChange}
+            onExportClick={() =>
+              setExportOpen(true)
+            }
           />
 
           {/* Borrower Records */}
+
           {pagination.totalItems === 0 ? (
             <div className="space-y-3">
-
               <EmptyState
                 icon={Users}
                 title="No borrowers found"
@@ -201,11 +219,11 @@ export default function BorrowersDirectory({
                   </Button>
                 </div>
               )}
-
             </div>
           ) : (
             <>
               {/* Desktop Table */}
+
               <div className="hidden xl:block">
                 <BorrowersTable
                   borrowers={pagination.items}
@@ -213,6 +231,7 @@ export default function BorrowersDirectory({
               </div>
 
               {/* Tablet and Mobile Cards */}
+
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:hidden">
                 {pagination.items.map(
                   (borrower) => (
@@ -227,6 +246,7 @@ export default function BorrowersDirectory({
           )}
 
           {/* Pagination */}
+
           <DirectoryPagination
             currentPage={pagination.currentPage}
             totalPages={pagination.totalPages}
@@ -238,9 +258,17 @@ export default function BorrowersDirectory({
             onPageChange={setPage}
             onPageSizeChange={handlePageSizeChange}
           />
-
         </CardContent>
       </Card>
+
+      {/* Directory Export Dialog */}
+
+      <BorrowerDirectoryExportDialog
+        borrowers={borrowers}
+        open={exportOpen}
+        onOpenChange={setExportOpen}
+        initialFilters={exportFilters}
+      />
     </section>
   )
 }

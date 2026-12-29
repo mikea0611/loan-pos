@@ -25,6 +25,7 @@ interface BorrowersToolbarProps {
   sort: BorrowerSort
   onSearchChange: (value: string) => void
   onSortChange: (value: BorrowerSort) => void
+  onExportClick: () => void
 }
 
 export default function BorrowersToolbar({
@@ -32,10 +33,10 @@ export default function BorrowersToolbar({
   sort,
   onSearchChange,
   onSortChange,
+  onExportClick,
 }: BorrowersToolbarProps) {
   return (
     <div className="flex flex-col gap-3 xl:flex-row xl:items-center">
-
       {/* Search */}
       <div className="relative min-w-0 flex-1">
         <Search
@@ -70,7 +71,6 @@ export default function BorrowersToolbar({
 
       {/* Sorting and Export */}
       <div className="flex flex-col gap-2 sm:flex-row">
-
         <Select
           value={sort}
           onValueChange={(value) =>
@@ -111,13 +111,11 @@ export default function BorrowersToolbar({
           type="button"
           variant="outline"
           className="min-h-11 w-full sm:w-auto"
-          disabled
-          title="Export will be available in Phase 6.2.9"
+          onClick={onExportClick}
         >
           <Download className="size-4" />
           Export
         </Button>
-
       </div>
     </div>
   )

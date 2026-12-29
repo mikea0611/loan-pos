@@ -3,20 +3,31 @@ import {
   Plus,
   Wallet,
   Pencil,
-  Download,
+  FileText,
+  Archive,
+  ArchiveRestore,
 } from 'lucide-react'
 
 import { Link } from 'react-router-dom'
 
 import { Button } from '@/components/ui/button'
-import { Badge } from '@/components/ui/badge'
 
 import {
   Card,
   CardContent,
 } from '@/components/ui/card'
 
-import { formatDate } from '@/utils/formatters'
+import BorrowerStatusBadge
+  from './BorrowerStatusBadge'
+
+import {
+  getBorrowerLoanStatus,
+  canArchiveBorrower,
+} from '../utils/borrower.utils'
+
+import {
+  formatDate,
+} from '@/utils/formatters'
 
 import type {
   BorrowerProfile,
@@ -24,10 +35,12 @@ import type {
 
 interface BorrowerProfileHeaderProps {
   borrower: BorrowerProfile
+  onStatementClick: () => void
 }
 
 export default function BorrowerProfileHeader({
   borrower,
+  onStatementClick,
 }: BorrowerProfileHeaderProps) {
   const isArchived =
     borrower.status === 'Archived'
@@ -35,8 +48,14 @@ export default function BorrowerProfileHeader({
   const hasActiveLoans =
     borrower.financialSummary.activeLoanAccounts > 0
 
+  const archiveEligible =
+    canArchiveBorrower(borrower)
+
   const encodedCode =
     encodeURIComponent(borrower.borrowerCode)
+
+  const profilePath =
+    `/borrowers/${encodedCode}`
 
   return (
     <Card>
@@ -53,33 +72,61 @@ export default function BorrowerProfileHeader({
               {formatDate(borrower.createdAt)}
             </p>
 
-            <Badge
-              variant="outline"
-              className={
-                isArchived
-                  ? 'border-slate-200 bg-slate-100 text-slate-700'
-                  : hasActiveLoans
-                    ? 'border-green-200 bg-green-50 text-green-700'
-                    : 'border-slate-200 bg-slate-50 text-slate-600'
-              }
-            >
-              {isArchived
-                ? 'Archived'
-                : hasActiveLoans
-                  ? 'With Active Loans'
-                  : 'No Active Loans'}
-            </Badge>
+            <BorrowerStatusBadge
+              status={getBorrowerLoanStatus(
+                borrower,
+              )}
+            />
           </div>
 
-          <Button
-            variant="outline"
-            disabled
-            className="min-h-11"
-          >
-            <Pencil className="size-4" />
-            Edit Profile
-          </Button>
+          {!isArchived && (
+            <Button
+              asChild
+              variant="outline"
+              className="min-h-11"
+            >
+              <Link
+                to={`${profilePath}?action=edit`}
+              >
+                <Pencil className="size-4" />
+                Edit Profile
+              </Link>
+            </Button>
+          )}
         </div>
+
+        {isArchived && (
+          <div className="space-y-2 rounded-lg border border-amber-200 bg-amber-50 p-4">
+            <div className="flex items-center gap-2 text-amber-800">
+              <Archive className="size-4" />
+
+              <p className="text-sm font-semibold">
+                Archived Borrower
+              </p>
+            </div>
+
+            <p className="text-sm text-amber-800">
+              Archived on:
+              {' '}
+              {borrower.archivedAt
+                ? formatDate(borrower.archivedAt)
+                : 'Not available'}
+            </p>
+
+            <p className="whitespace-pre-wrap break-words text-sm text-amber-800">
+              Reason:
+              {' '}
+              {borrower.archiveReason ||
+                'Not specified'}
+            </p>
+
+            <p className="text-xs text-amber-700">
+              Restore this borrower before
+              editing information or creating
+              new loan accounts.
+            </p>
+          </div>
+        )}
 
         <div className="grid grid-cols-1 gap-2 border-t pt-4 sm:flex sm:flex-wrap">
           {!isArchived && (
@@ -112,13 +159,44 @@ export default function BorrowerProfileHeader({
           )}
 
           <Button
+            type="button"
             variant="outline"
-            disabled
             className="min-h-11"
+            onClick={onStatementClick}
           >
-            <Download className="size-4" />
+            <FileText className="size-4" />
             Statement
           </Button>
+
+          {isArchived ? (
+            <Button
+              asChild
+              className="min-h-11"
+            >
+              <Link
+                to={`${profilePath}?action=restore`}
+              >
+                <ArchiveRestore className="size-4" />
+                Restore Borrower
+              </Link>
+            </Button>
+          ) : (
+            <Button
+              asChild
+              variant="outline"
+              className="min-h-11"
+            >
+              <Link
+                to={`${profilePath}?action=archive`}
+              >
+                <Archive className="size-4" />
+
+                {archiveEligible
+                  ? 'Archive Borrower'
+                  : 'Archive Unavailable'}
+              </Link>
+            </Button>
+          )}
         </div>
       </CardContent>
     </Card>

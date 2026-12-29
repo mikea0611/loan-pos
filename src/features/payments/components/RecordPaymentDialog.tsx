@@ -1,615 +1,90 @@
-
-import { useMemo, useState } from 'react'
-
-import {
-  useForm,
-  useWatch,
-} from 'react-hook-form'
-
-import { zodResolver } from '@hookform/resolvers/zod'
-
-import {
-  Wallet,
-  AlertTriangle,
-  Calculator,
-} from 'lucide-react'
-
+import { useState } from 'react'
+import type { FormEvent } from 'react'
 import { toast } from 'sonner'
-
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { Textarea } from '@/components/ui/textarea'
-import { Checkbox } from '@/components/ui/checkbox'
-
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-  DialogFooter,
-} from '@/components/ui/dialog'
-
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select'
-
-import {
-  paymentSchema,
-} from '../schemas/payment.schema'
-
-import type {
-  PaymentFormSchemaValues,
-} from '../schemas/payment.schema'
-
-import {
-  usePayments,
-} from '../hooks/usePayments'
-
-import {
-  useBorrowers,
-} from '../../borrowers/hooks/useBorrowers'
-
-import {
-  borrowerLoanHistoryMockData,
-} from '../../borrowers/data/borrower-loans.mock'
-
-import {
-  allocatePayment,
-} from '../utils/payment-allocation.utils'
-
-import {
-  formatCollectionCurrency,
-} from '../../collections/utils/collection-dashboard.utils'
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
+import { formatCurrency } from '@/utils/formatters'
+import { useBorrowers } from '../../borrowers/hooks/useBorrowers'
+import { usePayments } from '../hooks/usePayments'
+import { getLoanToday } from '../../loans/utils/loan-calculations.utils'
+import type { PaymentFormValues } from '../types/payment.types'
+import type { DatedPaymentPreview } from '../utils/dated-payment.utils'
 
 interface RecordPaymentDialogProps {
   open: boolean
   onOpenChange: (open: boolean) => void
 }
-
-function getToday(): string {
-  const parts = new Intl.DateTimeFormat(
-    'en-CA',
-    {
-      timeZone: 'Asia/Manila',
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-    },
-  ).formatToParts(new Date())
-
-  const year = parts.find(
-    (part) => part.type === 'year',
-  )?.value
-
-  const month = parts.find(
-    (part) => part.type === 'month',
-  )?.value
-
-  const day = parts.find(
-    (part) => part.type === 'day',
-  )?.value
-
-  return `${year}-${month}-${day}`
+const selectClass = 'h-11 w-full rounded-md border bg-background px-3 text-sm'
+function emptyValues(): PaymentFormValues {
+  return {borrowerCode:'',loanCode:'',paymentDate:getLoanToday(),paymentMethod:'Cash',cashReceived:0,penaltyAmount:0,acceptAdvance:false,remarks:''}
 }
-
-export default function RecordPaymentDialog({
-  open,
-  onOpenChange,
-}: RecordPaymentDialogProps) {
+export default function RecordPaymentDialog({ open, onOpenChange }: RecordPaymentDialogProps) {
   const { borrowers } = useBorrowers()
-
-  const {
-    schedules,
-    advanceCredits,
-    recordPayment,
-  } = usePayments()
-
-  const [acceptAdvance, setAcceptAdvance] =
-    useState(false)
-
-  const {
-    register,
-    handleSubmit,
-    control,
-    setValue,
-    reset,
-    formState: { errors, isSubmitting },
-  } = useForm<PaymentFormSchemaValues>({
-    resolver: zodResolver(paymentSchema),
-
-    defaultValues: {
-      borrowerCode: '',
-      loanCode: '',
-      paymentDate: getToday(),
-      paymentMethod: 'Cash',
-      cashReceived: 0,
-      penaltyAmount: 0,
-      acceptAdvance: false,
-      remarks: '',
-    },
-  })
-
-  const [
-    borrowerCode,
-    loanCode,
-    cashReceived,
-    penaltyAmount,
-    paymentMethod,
-  ] = useWatch({
-    control,
-    name: [
-      'borrowerCode',
-      'loanCode',
-      'cashReceived',
-      'penaltyAmount',
-      'paymentMethod',
-    ],
-  })
-
-  const borrower = borrowers.find(
-    (record) =>
-      record.borrowerCode === borrowerCode,
-  )
-
-  const availableLoans =
-    borrowerLoanHistoryMockData.filter(
-      (loan) =>
-        loan.borrowerCode === borrowerCode &&
-        (
-          loan.status === 'Active' ||
-          loan.status === 'Overdue'
-        ),
-    )
-
-  const selectedLoan = availableLoans.find(
-    (loan) => loan.loanCode === loanCode,
-  )
-
-  const existingAdvance =
-    advanceCredits.find(
-      (credit) =>
-        credit.borrowerCode === borrowerCode &&
-        credit.loanCode === loanCode,
-    )?.balance ?? 0
-
-  const preview = useMemo(() => {
-    if (
-      !borrowerCode ||
-      !loanCode ||
-      cashReceived <= 0 ||
-      penaltyAmount < 0 ||
-      penaltyAmount > cashReceived
-    ) {
-      return null
-    }
-
-    try {
-      return allocatePayment(
-        schedules,
-        borrowerCode,
-        loanCode,
-        cashReceived,
-        penaltyAmount,
-        true,
-      )
-    } catch {
-      return null
-    }
-  }, [
-    schedules,
-    borrowerCode,
-    loanCode,
-    cashReceived,
-    penaltyAmount,
-  ])
-
-  function handleClose(nextOpen: boolean) {
-    if (!nextOpen) {
-      reset()
-      setAcceptAdvance(false)
-    }
-
-    onOpenChange(nextOpen)
+  const { loans, transactions, previewPayment, recordPayment } = usePayments()
+  const [values, setValues] = useState<PaymentFormValues>(emptyValues)
+  const [cashText, setCashText] = useState('')
+  const [penaltyText, setPenaltyText] = useState('0')
+  const [confirmed, setConfirmed] = useState(false)
+  const [duplicateConfirmed, setDuplicateConfirmed] = useState(false)
+  const availableBorrowers = borrowers.filter((b)=>b.status==='Active' && loans.some((l)=>l.borrowerCode===b.borrowerCode && l.status==='Active'))
+  const availableLoans = loans.filter((l)=>l.borrowerCode===values.borrowerCode && l.status==='Active')
+  const selectedLoan = availableLoans.find((l)=>l.loanCode===values.loanCode)
+  const formValues: PaymentFormValues = {...values,cashReceived: Number(cashText),penaltyAmount:Number(penaltyText)}
+  let preview: DatedPaymentPreview | null = null
+  let error = ''
+  if (selectedLoan && cashText !== '') {
+    try { preview = previewPayment(formValues) } catch(e) { error=e instanceof Error?e.message:'Invalid payment.' }
   }
-
-  function onSubmit(values: PaymentFormSchemaValues) {
-    try {
-      recordPayment(values)
-
-      toast.success(
-        'Payment recorded successfully.',
-        {
-          description:
-            `Payment for ${borrower?.fullName ?? values.borrowerCode} has been recorded.`,
-        },
-      )
-
-      reset()
-      setAcceptAdvance(false)
-      onOpenChange(false)
-    } catch (error) {
-      toast.error(
-        error instanceof Error
-          ? error.message
-          : 'Unable to record payment.',
-      )
-    }
+  const similarPayment = preview && transactions.some((r)=>r.status==='Recorded' && r.borrowerCode===values.borrowerCode &&
+    r.loanCode===values.loanCode && r.paymentDate===values.paymentDate && r.paymentMethod===values.paymentMethod &&
+    r.cashReceived===preview.cashReceived)
+  function resetConfirmation() {setConfirmed(false);setDuplicateConfirmed(false)}
+  function update<K extends keyof PaymentFormValues>(field:K,value:PaymentFormValues[K]) {
+    setValues((current)=>({...current,[field]:value,...(field==='borrowerCode'?{loanCode:''}:{})}))
+    resetConfirmation()
   }
-
+  function close(openNext:boolean) {
+    if(!openNext){setValues(emptyValues());setCashText('');setPenaltyText('0');resetConfirmation()}
+    onOpenChange(openNext)
+  }
+  function save(event:FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if(!confirmed||!preview||(similarPayment&&!duplicateConfirmed)) return
+    try {
+      const result=recordPayment(formValues)
+      toast.success('Demo payment recorded',{description:result.paymentCode})
+      close(false)
+    } catch(e){ toast.error(e instanceof Error?e.message:'Unable to record payment.') }
+  }
   return (
-    <Dialog
-      open={open}
-      onOpenChange={handleClose}
-    >
-      <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-[620px]">
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-2">
-            <Wallet className="size-5 text-primary" />
-            Record Loan Payment
-          </DialogTitle>
-
-          <DialogDescription>
-            Record a payment and allocate it to the
-            oldest outstanding installments first.
-          </DialogDescription>
-        </DialogHeader>
-
-        <form
-          onSubmit={handleSubmit(onSubmit)}
-          className="space-y-5"
-          noValidate
-        >
-          <div className="space-y-2">
-            <Label>Borrower *</Label>
-
-            <Select
-              value={borrowerCode}
-              onValueChange={(value) => {
-                setValue('borrowerCode', value)
-                setValue('loanCode', '')
-                setAcceptAdvance(false)
-                setValue('acceptAdvance', false)
-              }}
-            >
-              <SelectTrigger>
-                <SelectValue placeholder="Select borrower" />
-              </SelectTrigger>
-
-              <SelectContent>
-                {borrowers
-                  .filter(
-                    (record) =>
-                      record.status === 'Active',
-                  )
-                  .map((record) => (
-                    <SelectItem
-                      key={record.borrowerCode}
-                      value={record.borrowerCode}
-                    >
-                      {record.fullName}
-                      {' — '}
-                      {record.borrowerCode}
-                    </SelectItem>
-                  ))}
-              </SelectContent>
-            </Select>
-
-            {errors.borrowerCode && (
-              <p className="text-xs text-destructive">
-                {errors.borrowerCode.message}
-              </p>
-            )}
+    <Dialog open={open} onOpenChange={close}>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-2xl">
+        <DialogHeader><DialogTitle>Record Payment</DialogTitle><DialogDescription>Review the allocation and confirm the demonstration payment.</DialogDescription></DialogHeader>
+        <form onSubmit={save} noValidate className="space-y-4">
+          <div className="space-y-2"><Label htmlFor="payment-borrower">Borrower *</Label><select id="payment-borrower" className={selectClass} value={values.borrowerCode} onChange={(e)=>update('borrowerCode',e.target.value)}><option value="">Select borrower</option>{availableBorrowers.map((r)=><option key={r.id} value={r.borrowerCode}>{r.fullName} — {r.borrowerCode}</option>)}</select></div>
+          <div className="space-y-2"><Label htmlFor="payment-loan">Loan *</Label><select id="payment-loan" disabled={!values.borrowerCode} className={selectClass} value={values.loanCode} onChange={(e)=>update('loanCode',e.target.value)}><option value="">Select active loan</option>{availableLoans.map((l)=><option key={l.id} value={l.loanCode}>{l.loanCode} — {formatCurrency(l.outstandingReceivables)}</option>)}</select></div>
+          {selectedLoan && <div className="grid grid-cols-2 gap-3 rounded-lg border bg-muted/30 p-3"><div><p className="text-xs text-muted-foreground">Outstanding loan</p><p className="font-semibold">{formatCurrency(selectedLoan.outstandingReceivables)}</p></div><div><p className="text-xs text-muted-foreground">Unapplied advance</p><p className="font-semibold">{formatCurrency(selectedLoan.advanceBalance)}</p></div>
+            {!selectedLoan.scheduleReconciled && <p className="col-span-2 text-xs text-amber-800">Legacy demo installment history/balance mismatch. Review before using actual data.</p>}</div>}
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-2"><Label htmlFor="payment-date">Payment Date</Label><Input id="payment-date" type="date" max={getLoanToday()} value={values.paymentDate} onChange={(e)=>update('paymentDate',e.target.value)}/></div>
+            <div className="space-y-2"><Label htmlFor="payment-method">Payment Method</Label><select id="payment-method" className={selectClass} value={values.paymentMethod} onChange={(e)=>update('paymentMethod',e.target.value)}>{['Cash','GCash','Bank Transfer','Other'].map((m)=><option key={m}>{m}</option>)}</select></div>
+            <div className="space-y-2"><Label htmlFor="payment-cash">Total Received (PHP)</Label><Input id="payment-cash" inputMode="decimal" value={cashText} onChange={(e)=>{setCashText(e.target.value);resetConfirmation()}}/></div>
+            <div className="space-y-2"><Label htmlFor="payment-penalty">Penalty Component (PHP)</Label><Input id="payment-penalty" inputMode="decimal" value={penaltyText} onChange={(e)=>{setPenaltyText(e.target.value);resetConfirmation()}}/></div>
           </div>
-
-          <div className="space-y-2">
-            <Label>Loan Account *</Label>
-
-            <Select
-              value={loanCode}
-              disabled={!borrowerCode}
-              onValueChange={(value) =>
-                setValue('loanCode', value)
-              }
-            >
-              <SelectTrigger>
-                <SelectValue placeholder="Select loan account" />
-              </SelectTrigger>
-
-              <SelectContent>
-                {availableLoans.map((loan) => (
-                  <SelectItem
-                    key={loan.loanCode}
-                    value={loan.loanCode}
-                  >
-                    {loan.loanCode}
-                    {' — '}
-                    {formatCollectionCurrency(
-                      loan.outstandingReceivables,
-                    )}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
-
-          {selectedLoan && (
-            <div className="grid grid-cols-2 gap-3 rounded-lg bg-muted/50 p-4">
-              <div>
-                <p className="text-xs text-muted-foreground">
-                  Agreed Payable
-                </p>
-
-                <p className="font-semibold tabular-nums">
-                  {formatCollectionCurrency(
-                    selectedLoan.agreedPayable,
-                  )}
-                </p>
-              </div>
-
-              <div>
-                <p className="text-xs text-muted-foreground">
-                  Outstanding Balance
-                </p>
-
-                <p className="font-semibold tabular-nums text-primary">
-                  {formatCollectionCurrency(
-                    selectedLoan.outstandingReceivables,
-                  )}
-                </p>
-              </div>
-
-              <div className="col-span-2">
-                <p className="text-xs text-muted-foreground">
-                  Existing Advance Credit
-                </p>
-
-                <p className="font-medium tabular-nums">
-                  {formatCollectionCurrency(existingAdvance)}
-                </p>
-              </div>
-            </div>
-          )}
-
-          <div className="space-y-2">
-            <Label htmlFor="payment-date">
-              Payment Date *
-            </Label>
-
-            <Input
-              id="payment-date"
-              type="date"
-              max={getToday()}
-              {...register('paymentDate')}
-              aria-invalid={!!errors.paymentDate}
-            />
-
-            {errors.paymentDate && (
-              <p className="text-xs text-destructive">
-                {errors.paymentDate.message}
-              </p>
-            )}
-          </div>
-
-          <div className="space-y-2">
-            <Label>Payment Method *</Label>
-
-            <Select
-              value={paymentMethod}
-              onValueChange={(value) =>
-                setValue(
-                  'paymentMethod',
-                  value as PaymentFormSchemaValues['paymentMethod'],
-                )
-              }
-            >
-              <SelectTrigger>
-                <SelectValue />
-              </SelectTrigger>
-
-              <SelectContent>
-                <SelectItem value="Cash">Cash</SelectItem>
-                <SelectItem value="GCash">GCash</SelectItem>
-                <SelectItem value="Bank Transfer">
-                  Bank Transfer
-                </SelectItem>
-                <SelectItem value="Other">Other</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="cash-received">
-              Total Cash Received (PHP) *
-            </Label>
-
-            <Input
-              id="cash-received"
-              type="number"
-              min="0.01"
-              step="0.01"
-              {...register('cashReceived', {
-                valueAsNumber: true,
-              })}
-              aria-invalid={!!errors.cashReceived}
-              placeholder="Enter payment amount"
-            />
-
-            {errors.cashReceived && (
-              <p className="text-xs text-destructive">
-                {errors.cashReceived.message}
-              </p>
-            )}
-          </div>
-
-          <div className="space-y-2">
-            <Label htmlFor="penalty-amount">
-              Penalty Payment (PHP)
-            </Label>
-
-            <Input
-              id="penalty-amount"
-              type="number"
-              min="0"
-              step="0.01"
-              {...register('penaltyAmount', {
-                valueAsNumber: true,
-              })}
-            />
-
-            {errors.penaltyAmount && (
-              <p className="text-xs text-destructive">
-                {errors.penaltyAmount.message}
-              </p>
-            )}
-
-            <p className="text-xs text-muted-foreground">
-              Penalties are recorded separately and
-              are not allocated to loan installments.
-            </p>
-          </div>
-
-          {preview && (
-            <div className="space-y-3 rounded-lg border p-4">
-              <h3 className="flex items-center gap-2 font-semibold">
-                <Calculator className="size-4 text-primary" />
-                Payment Allocation Preview
-              </h3>
-
-              <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">
-                  Installment allocation
-                </span>
-
-                <strong>
-                  {formatCollectionCurrency(
-                    preview.regularAmount,
-                  )}
-                </strong>
-              </div>
-
-              <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">
-                  New advance credit
-                </span>
-
-                <strong>
-                  {formatCollectionCurrency(
-                    preview.advanceAmount,
-                  )}
-                </strong>
-              </div>
-
-              <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">
-                  Separate penalty
-                </span>
-
-                <strong>
-                  {formatCollectionCurrency(
-                    preview.penaltyAmount,
-                  )}
-                </strong>
-              </div>
-
-              <div className="flex justify-between border-t pt-3 font-semibold">
-                <span>Total Received</span>
-
-                <span>
-                  {formatCollectionCurrency(
-                    preview.cashReceived,
-                  )}
-                </span>
-              </div>
-
-              {preview.advanceAmount > 0 && (
-                <div className="space-y-3 rounded-md bg-amber-50 p-3">
-                  <div className="flex items-start gap-2 text-amber-800">
-                    <AlertTriangle className="mt-0.5 size-4 shrink-0" />
-
-                    <p className="text-xs">
-                      This payment includes an advance
-                      credit of{' '}
-                      {formatCollectionCurrency(
-                        preview.advanceAmount,
-                      )}
-                      .
-                    </p>
-                  </div>
-
-                  <div className="flex items-start gap-2">
-                    <Checkbox
-                      id="accept-advance"
-                      checked={acceptAdvance}
-                      onCheckedChange={(checked) => {
-                        const accepted = checked === true
-
-                        setAcceptAdvance(accepted)
-
-                        setValue(
-                          'acceptAdvance',
-                          accepted,
-                        )
-                      }}
-                    />
-
-                    <Label
-                      htmlFor="accept-advance"
-                      className="text-xs leading-relaxed"
-                    >
-                      I confirm that the borrower accepts
-                      the excess as advance credit.
-                    </Label>
-                  </div>
-                </div>
-              )}
-            </div>
-          )}
-
-          <div className="space-y-2">
-            <Label htmlFor="payment-remarks">
-              Remarks
-            </Label>
-
-            <Textarea
-              id="payment-remarks"
-              rows={3}
-              {...register('remarks')}
-              placeholder="Optional payment notes..."
-            />
-          </div>
-
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => handleClose(false)}
-            >
-              Cancel
-            </Button>
-
-            <Button
-              type="submit"
-              disabled={
-                isSubmitting ||
-                !borrowerCode ||
-                !loanCode ||
-                !preview ||
-                (
-                  preview.advanceAmount > 0 &&
-                  !acceptAdvance
-                )
-              }
-            >
-              <Wallet className="size-4" />
-              Confirm Payment
-            </Button>
-          </DialogFooter>
+          <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={values.acceptAdvance} onChange={(e)=>update('acceptAdvance',e.target.checked)}/>Explicitly hold any amount for future installments as an advance.</label>
+          <div className="space-y-2"><Label htmlFor="payment-remarks">Remarks {values.paymentDate<getLoanToday()?'(historical payment reason required)':'(optional)'}</Label><Textarea id="payment-remarks" value={values.remarks} onChange={(e)=>update('remarks',e.target.value)} rows={2}/></div>
+          {error && <p role="alert" className="rounded-md border border-destructive/30 p-3 text-sm text-destructive">{error}</p>}
+          {preview && <div className="space-y-2 rounded-lg border p-3">
+            <h3 className="font-semibold">Review Allocation</h3>
+            <div className="grid grid-cols-2 gap-3">{[['Regular',preview.regularAmount],['Advance (Unrecognized)',preview.advanceAmount],['Penalty',preview.penaltyAmount],['Total Received',preview.cashReceived]].map(([label,amount])=><div key={String(label)}><p className="text-xs text-muted-foreground">{label}</p><p className="font-semibold">{formatCurrency(Number(amount))}</p></div>)}</div>
+            {preview.allocations.length>0 && <ul className="divide-y text-sm">{preview.allocations.map((a)=><li key={a.id} className="flex justify-between py-2"><span>{a.installmentCode}</span><span className="font-medium">{formatCurrency(a.amount)}</span></li>)}</ul>}
+            {similarPayment && <label className="flex items-start gap-2 rounded-md bg-amber-50 p-3 text-sm text-amber-900"><input type="checkbox" className="mt-1" checked={duplicateConfirmed} onChange={(e)=>setDuplicateConfirmed(e.target.checked)}/>A similar payment exists. I reviewed it and confirm this is a separate payment.</label>}
+            <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={confirmed} onChange={(e)=>setConfirmed(e.target.checked)}/>I reviewed the date, payment components and allocation.</label>
+          </div>}
+          <DialogFooter><Button type="button" variant="outline" onClick={()=>close(false)}>Cancel</Button><Button type="submit" disabled={!preview||!confirmed||!!similarPayment&&!duplicateConfirmed}>Confirm Payment</Button></DialogFooter>
         </form>
       </DialogContent>
     </Dialog>

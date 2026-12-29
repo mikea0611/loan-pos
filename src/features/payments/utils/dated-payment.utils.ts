@@ -4,6 +4,9 @@ import { allocatePayment } from './payment-allocation.utils'
 import { toPaymentCentavos } from './borrower-payment-summary.utils'
 import { isLoanDate } from '../../loans/utils/loan-calculations.utils'
 
+import { canonicalPaymentMethod, defaultPreferences } from '../../settings/utils/settings.utils'
+import type { MethodPreferences } from '../../settings/utils/settings.utils'
+
 export interface DatedPaymentPreview {
   cashReceived: number
   regularAmount: number
@@ -20,10 +23,11 @@ export function previewDatedPayment(
   outstanding: number,
   existingAdvance: number,
   today: string,
+  methodPreferences: MethodPreferences = {...defaultPreferences(),allowManualMethod:false},
 ): DatedPaymentPreview {
   if (!isLoanDate(values.paymentDate) || values.paymentDate > today) throw new Error('Invalid or future payment date.')
   if (values.paymentDate < today && !values.remarks.trim()) throw new Error('Enter the reason for the historical payment date.')
-  if (!['Cash', 'GCash', 'Bank Transfer', 'Other'].includes(values.paymentMethod)) throw new Error('Select a valid payment method.')
+  canonicalPaymentMethod(values.paymentMethod,methodPreferences)
   const cash = toPaymentCentavos(values.cashReceived)
   const penalty = toPaymentCentavos(values.penaltyAmount)
   const loanCash = cash - penalty

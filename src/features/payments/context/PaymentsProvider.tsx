@@ -26,6 +26,11 @@ import { recordCount, resolveCount, adjustCount } from '../../capital-cash-flow/
 import { recordDisbursement, recordReceiptCash, recordAdvanceRecognition } from '../../capital-cash-flow/utils/loan-finance.utils'
 import type { ManualTransactionInput, ReconciliationInput } from '../../capital-cash-flow/types/finance.types'
 
+import { getAdminState } from '../../settings/utils/settings.store'
+import { canonicalPaymentMethod } from '../../settings/utils/settings.utils'
+import { validateDemoSession } from '../../settings/utils/session-validation.utils'
+import type { DemoSessionState } from '../../settings/types/settings.types'
+
 interface PaymentsProviderProps { children: ReactNode }
 
 export default function PaymentsProvider({ children }: PaymentsProviderProps) {
@@ -43,6 +48,22 @@ export default function PaymentsProvider({ children }: PaymentsProviderProps) {
   )
   const [finance, setFinance] = useState(emptyFinance)
   const today = getLoanToday()
+
+  function captureSession(): DemoSessionState {
+    return {borrowers,accounts,loanBalances,transactions,schedules,advanceCredits,advanceApplications,reminders,finance}
+  }
+  function restoreSession(snapshot: DemoSessionState) {
+    validateDemoSession(snapshot)
+    setBorrowers(snapshot.borrowers)
+    setAccounts(snapshot.accounts)
+    setLoanBalances(snapshot.loanBalances)
+    setTransactions(snapshot.transactions)
+    setSchedules(snapshot.schedules)
+    setAdvanceCredits(snapshot.advanceCredits)
+    setAdvanceApplications(snapshot.advanceApplications)
+    setReminders(snapshot.reminders)
+    setFinance(snapshot.finance)
+  }
 
   function recordFinancialTransaction(input: ManualTransactionInput) {
     setFinance(recordManual(finance, input, today))
@@ -142,7 +163,7 @@ export default function PaymentsProvider({ children }: PaymentsProviderProps) {
     const account = getPaymentAccount(values)
     return previewDatedPayment(schedules, values,
       loanBalances[key(account.borrowerCode, account.loanCode)] ?? 0,
-      getAdvance(account.borrowerCode, account.loanCode), today)
+      getAdvance(account.borrowerCode, account.loanCode), today, getAdminState().preferences)
   }
   function recordPayment(values: PaymentFormValues): PaymentTransaction {
     const account = getPaymentAccount(values)
@@ -162,7 +183,7 @@ export default function PaymentsProvider({ children }: PaymentsProviderProps) {
     const transaction: PaymentTransaction = {
       id, paymentCode: `PAY-${Date.now()}-${id.slice(0,6).toUpperCase()}`,
       borrowerCode: borrower.borrowerCode, borrowerName: borrower.fullName, loanCode: account.loanCode,
-      paymentDate: values.paymentDate, paymentMethod: values.paymentMethod,
+      paymentDate: values.paymentDate, paymentMethod: canonicalPaymentMethod(values.paymentMethod,getAdminState().preferences),
       paymentType: allocation.advanceAmount > 0 ? 'Partial' : 'Regular', status: 'Recorded',
       cashReceived: allocation.cashReceived, regularAmount: allocation.regularAmount,
       advanceAmount: allocation.advanceAmount, settlementAmount: 0, penaltyAmount: allocation.penaltyAmount,
@@ -227,6 +248,7 @@ export default function PaymentsProvider({ children }: PaymentsProviderProps) {
 
   return (
     <PaymentsContext.Provider value={{
+      captureSession, restoreSession,
       finance, recordFinancialTransaction, adjustFinancialTransaction, recordCashCount, resolveCashCount, adjustCashCount,
       transactions, schedules, advanceCredits, advanceApplications, reminders, setReminders, setSchedules,
       loans, loanHistory, createLoan, editLoan, releaseLoan, cancelPendingLoan, rescheduleInstallment,

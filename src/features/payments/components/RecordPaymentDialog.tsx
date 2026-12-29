@@ -1,4 +1,7 @@
 import { useState } from 'react'
+import { useAdminSettings } from '../../settings/hooks/useAdminSettings'
+import { getAdminState } from '../../settings/utils/settings.store'
+import { methodKey } from '../../settings/utils/settings.utils'
 import type { FormEvent } from 'react'
 import { toast } from 'sonner'
 import { Button } from '@/components/ui/button'
@@ -19,12 +22,14 @@ interface RecordPaymentDialogProps {
 }
 const selectClass = 'h-11 w-full rounded-md border bg-background px-3 text-sm'
 function emptyValues(): PaymentFormValues {
-  return {borrowerCode:'',loanCode:'',paymentDate:getLoanToday(),paymentMethod:'Cash',cashReceived:0,penaltyAmount:0,acceptAdvance:false,remarks:''}
+  return {borrowerCode:'',loanCode:'',paymentDate:getLoanToday(),paymentMethod:getAdminState().preferences.paymentMethods.find(m=>m.active)?.name??'',cashReceived:0,penaltyAmount:0,acceptAdvance:false,remarks:''}
 }
 export default function RecordPaymentDialog({ open, onOpenChange }: RecordPaymentDialogProps) {
   const { borrowers } = useBorrowers()
   const { loans, transactions, previewPayment, recordPayment } = usePayments()
   const [values, setValues] = useState<PaymentFormValues>(emptyValues)
+  const {preferences}=useAdminSettings()
+  const [manual,setManual]=useState(false)
   const [cashText, setCashText] = useState('')
   const [penaltyText, setPenaltyText] = useState('0')
   const [confirmed, setConfirmed] = useState(false)
@@ -39,7 +44,7 @@ export default function RecordPaymentDialog({ open, onOpenChange }: RecordPaymen
     try { preview = previewPayment(formValues) } catch(e) { error=e instanceof Error?e.message:'Invalid payment.' }
   }
   const similarPayment = preview && transactions.some((r)=>r.status==='Recorded' && r.borrowerCode===values.borrowerCode &&
-    r.loanCode===values.loanCode && r.paymentDate===values.paymentDate && r.paymentMethod===values.paymentMethod &&
+    r.loanCode===values.loanCode && r.paymentDate===values.paymentDate && methodKey(r.paymentMethod??'')===methodKey(values.paymentMethod) &&
     r.cashReceived===preview.cashReceived)
   function resetConfirmation() {setConfirmed(false);setDuplicateConfirmed(false)}
   function update<K extends keyof PaymentFormValues>(field:K,value:PaymentFormValues[K]) {
@@ -47,7 +52,7 @@ export default function RecordPaymentDialog({ open, onOpenChange }: RecordPaymen
     resetConfirmation()
   }
   function close(openNext:boolean) {
-    if(!openNext){setValues(emptyValues());setCashText('');setPenaltyText('0');resetConfirmation()}
+    if(!openNext){setValues(emptyValues());setManual(false);setCashText('');setPenaltyText('0');resetConfirmation()}
     onOpenChange(openNext)
   }
   function save(event:FormEvent<HTMLFormElement>) {
@@ -70,7 +75,7 @@ export default function RecordPaymentDialog({ open, onOpenChange }: RecordPaymen
             {!selectedLoan.scheduleReconciled && <p className="col-span-2 text-xs text-amber-800">Legacy demo installment history/balance mismatch. Review before using actual data.</p>}</div>}
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="space-y-2"><Label htmlFor="payment-date">Payment Date</Label><Input id="payment-date" type="date" max={getLoanToday()} value={values.paymentDate} onChange={(e)=>update('paymentDate',e.target.value)}/></div>
-            <div className="space-y-2"><Label htmlFor="payment-method">Payment Method</Label><select id="payment-method" className={selectClass} value={values.paymentMethod} onChange={(e)=>update('paymentMethod',e.target.value)}>{['Cash','GCash','Bank Transfer','Other'].map((m)=><option key={m}>{m}</option>)}</select></div>
+            <div className="space-y-2"><Label htmlFor="payment-method">Payment Method</Label><select id="payment-method" className={selectClass} value={manual?'__manual__':values.paymentMethod} onChange={(e)=>{const isManual=e.target.value==='__manual__';setManual(isManual);update('paymentMethod',isManual?'':e.target.value)}}><option value="">Choose method</option>{preferences.paymentMethods.filter(m=>m.active).map(m=><option key={m.id} value={m.name}>{m.name}</option>)}{preferences.allowManualMethod&&<option value="__manual__">Enter other method manually</option>}</select>{manual&&preferences.allowManualMethod&&<Input aria-label="Manual payment method" value={values.paymentMethod} onChange={e=>update('paymentMethod',e.target.value)}/>}</div>
             <div className="space-y-2"><Label htmlFor="payment-cash">Total Received (PHP)</Label><Input id="payment-cash" inputMode="decimal" value={cashText} onChange={(e)=>{setCashText(e.target.value);resetConfirmation()}}/></div>
             <div className="space-y-2"><Label htmlFor="payment-penalty">Penalty Component (PHP)</Label><Input id="payment-penalty" inputMode="decimal" value={penaltyText} onChange={(e)=>{setPenaltyText(e.target.value);resetConfirmation()}}/></div>
           </div>

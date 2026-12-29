@@ -9,7 +9,11 @@ import type { DatedPaymentPreview } from '../utils/dated-payment.utils'
 
 import type { FinanceState, ManualTransactionInput, ReconciliationInput } from '../../capital-cash-flow/types/finance.types'
 
+import type { DemoSessionState } from '../../settings/types/settings.types'
+
 export interface PaymentsContextValue {
+  captureSession: () => DemoSessionState
+  restoreSession: (snapshot: DemoSessionState) => void
   finance: FinanceState
   recordFinancialTransaction: (input: ManualTransactionInput) => void
   adjustFinancialTransaction: (id: string, reason: string, confirmed: boolean, replacement?: ManualTransactionInput) => void

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { getAdminState } from '../../settings/utils/settings.store'
 import type { FormEvent } from 'react'
 import { toast } from 'sonner'
 import { useBorrowers } from '../../borrowers/hooks/useBorrowers'
@@ -26,7 +27,7 @@ export default function LoanDraftDialog({ open, onOpenChange, draft, initialBorr
   const [borrowerCode, setBorrowerCode] = useState(draft?.borrowerCode ?? initialBorrowerCode ?? '')
   const [remarks, setRemarks] = useState(draft?.remarks ?? '')
   const [terms, setTerms] = useState<LoanTermsInput>(() => draft?.terms ?? ({
-    principal: '', termMode: 'monthly', months: '3', weeks: '12', monthlyRate: '10',
+    principal: '', termMode: 'monthly', months: '3', weeks: '12', monthlyRate: getAdminState().preferences.monthlyRate,
     customInterest: '', releaseDate: getLoanToday(), firstDueDate: '',
   }))
   const [submitted, setSubmitted] = useState(false)

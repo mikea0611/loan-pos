@@ -8,6 +8,7 @@ import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } f
 import { formatCurrency } from '@/utils/formatters'
 import { usePayments } from '../../payments/hooks/usePayments'
 import { getLoanToday } from '../utils/loan-calculations.utils'
+import { summarizeFinance, cents } from '../../capital-cash-flow/utils/finance-ledger.utils'
 import type { LoanView } from '../types/loan.types'
 
 interface LoanDetailsDialogProps {
@@ -19,7 +20,8 @@ interface LoanDetailsDialogProps {
 }
 
 export default function LoanDetailsDialog({ open, onOpenChange, loan, borrowerName, onEdit }: LoanDetailsDialogProps) {
-  const { schedules, releaseLoan, cancelPendingLoan, rescheduleInstallment } = usePayments()
+  const { finance, schedules, releaseLoan, cancelPendingLoan, rescheduleInstallment } = usePayments()
+  const [fundingOverride, setFundingOverride] = useState(false)
   const [confirmed, setConfirmed] = useState(false)
   const [releaseReason, setReleaseReason] = useState('')
   const [cancelReason, setCancelReason] = useState('')
@@ -32,6 +34,9 @@ export default function LoanDetailsDialog({ open, onOpenChange, loan, borrowerNa
     r.status !== 'Cancelled' && r.status !== 'Settled Early' && r.status !== 'Paid')
   const pending = loan.status === 'Pending Release'
   const today = getLoanToday()
+  const available = summarizeFinance(finance.ledger).expectedCash
+  const datedAvailable = summarizeFinance(finance.ledger, 0, loan.releaseDate).expectedCash
+  const insufficient = Math.min(available, datedAvailable) < cents(loan.principal)
   function perform(action: () => void, message: string) {
     try { action(); toast.success(message) }
     catch (e) { toast.error(e instanceof Error ? e.message : 'Action could not be completed.') }
@@ -81,10 +86,18 @@ export default function LoanDetailsDialog({ open, onOpenChange, loan, borrowerNa
           {pending && (
             <div className="space-y-4 rounded-lg border p-4">
               <div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-semibold">Pending Release</h3><Button variant="outline" onClick={onEdit}>Edit Terms</Button></div>
-              <p className="text-sm text-muted-foreground">Demo release creates installments and updates borrower totals. Available cash and actual disbursement are not connected to the financial ledger.</p>
-              <div className="space-y-2"><Label htmlFor="release-reason">Release remarks {loan.releaseDate < today ? '(historical reason required)' : '(optional)'}</Label><Textarea id="release-reason" rows={2} value={releaseReason} onChange={(e) => setReleaseReason(e.target.value)}/></div>
+              <p className="text-sm text-muted-foreground">Confirming creates installments, updates borrower totals and posts one cash disbursement to the session financial ledger.</p>
+              <div className="grid grid-cols-2 gap-3 rounded-md bg-muted p-3 text-sm">
+                <div>Available cash now<p className="font-semibold">{formatCurrency(available / 100)}</p></div>
+                <div>After release<p className="font-semibold">{formatCurrency((available - cents(loan.principal)) / 100)}</p></div>
+              </div>
+              {insufficient && <div className="space-y-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+                <p>Insufficient cash at the release date or today. Add capital first, or explicitly confirm a demo funding override with a reason.</p>
+                <label className="flex items-start gap-2"><input type="checkbox" checked={fundingOverride} onChange={(e) => setFundingOverride(e.target.checked)}/>Allow insufficient-funds demonstration release</label>
+              </div>}
+              <div className="space-y-2"><Label htmlFor="release-reason">Release remarks {loan.releaseDate < today || insufficient ? '(reason required)' : '(optional)'}</Label><Textarea id="release-reason" rows={2} value={releaseReason} onChange={(e) => setReleaseReason(e.target.value)}/></div>
               <label className="flex items-start gap-2 text-sm"><input type="checkbox" className="mt-1" checked={confirmed} onChange={(e) => setConfirmed(e.target.checked)}/>I confirm that this is a demonstration release, not an actual cash disbursement.</label>
-              <Button disabled={!confirmed || loan.releaseDate > today} onClick={() => perform(() => releaseLoan(loan.loanCode, confirmed, releaseReason), 'Demo loan released')}>Confirm Demo Release</Button>
+              <Button disabled={!confirmed || loan.releaseDate > today || (insufficient && (!fundingOverride || !releaseReason.trim()))} onClick={() => perform(() => releaseLoan(loan.loanCode, confirmed, releaseReason, fundingOverride), 'Demo loan released')}>Confirm Demo Release</Button>
               {loan.releaseDate > today && <p className="text-sm text-muted-foreground">A future planned release cannot be confirmed today.</p>}
               <div className="space-y-2 border-t pt-4"><Label htmlFor="loan-cancel-reason">Cancel Draft Reason</Label><Textarea id="loan-cancel-reason" value={cancelReason} rows={2} onChange={(e) => setCancelReason(e.target.value)}/><Button variant="destructive" disabled={!cancelReason.trim()} onClick={() => { if (window.confirm('Cancel this unreleased loan?')) perform(() => cancelPendingLoan(loan.loanCode, cancelReason), 'Pending loan cancelled') }}>Cancel Pending Loan</Button></div>
             </div>

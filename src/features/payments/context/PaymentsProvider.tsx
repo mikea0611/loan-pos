@@ -21,6 +21,11 @@ import type { PaymentFormValues, PaymentTransaction, AdvanceCredit, AdvanceCredi
 import type { CollectionScheduleRecord } from '../../collections/types/collection.types'
 import type { CollectionReminder } from '../../collections/types/collection-reminder.types'
 
+import { emptyFinance, recordManual, adjustManual } from '../../capital-cash-flow/utils/finance-ledger.utils'
+import { recordCount, resolveCount, adjustCount } from '../../capital-cash-flow/utils/reconciliation.utils'
+import { recordDisbursement, recordReceiptCash, recordAdvanceRecognition } from '../../capital-cash-flow/utils/loan-finance.utils'
+import type { ManualTransactionInput, ReconciliationInput } from '../../capital-cash-flow/types/finance.types'
+
 interface PaymentsProviderProps { children: ReactNode }
 
 export default function PaymentsProvider({ children }: PaymentsProviderProps) {
@@ -36,7 +41,24 @@ export default function PaymentsProvider({ children }: PaymentsProviderProps) {
       `${loan.borrowerCode}:${loan.loanCode}`, loan.outstandingReceivables,
     ])),
   )
+  const [finance, setFinance] = useState(emptyFinance)
   const today = getLoanToday()
+
+  function recordFinancialTransaction(input: ManualTransactionInput) {
+    setFinance(recordManual(finance, input, today))
+  }
+  function adjustFinancialTransaction(id: string, reason: string, confirmed: boolean, replacement?: ManualTransactionInput) {
+    setFinance(adjustManual(finance, id, reason, confirmed, today, replacement))
+  }
+  function recordCashCount(input: ReconciliationInput) {
+    setFinance(recordCount(finance, input, today))
+  }
+  function resolveCashCount(id: string, amount: number, reason: string, confirmed: boolean) {
+    setFinance(resolveCount(finance, id, amount, reason, confirmed, today))
+  }
+  function adjustCashCount(id: string, reason: string, confirmed: boolean, replacement?: ReconciliationInput) {
+    setFinance(adjustCount(finance, id, reason, confirmed, today, replacement))
+  }
 
   function key(borrowerCode: string, loanCode: string) { return `${borrowerCode}:${loanCode}` }
   function getAdvance(borrowerCode: string, loanCode: string) {
@@ -74,7 +96,7 @@ export default function PaymentsProvider({ children }: PaymentsProviderProps) {
     activeBorrower(values.borrowerCode)
     replaceAccount(updateLoanDraft(findAccount(loanCode), values))
   }
-  function releaseLoan(loanCode: string, confirmed: boolean, reason: string) {
+  function releaseLoan(loanCode: string, confirmed: boolean, reason: string, fundingOverride = false) {
     const account = findAccount(loanCode)
     const borrower = activeBorrower(account.borrowerCode)
     const result = releaseLoanDraft(account, borrower, today, confirmed, reason)
@@ -83,6 +105,8 @@ export default function PaymentsProvider({ children }: PaymentsProviderProps) {
     if (schedules.some((r) => r.loanCode === loanCode)) throw new Error('Installments already exist for this loan.')
     const summary = addReleasedLoanToSummary(borrower.financialSummary, plan)
     const now = new Date().toISOString()
+    const nextFinance = recordDisbursement(finance, result.account, fundingOverride, reason)
+    setFinance(nextFinance)
     replaceAccount(result.account)
     setSchedules((current) => [...current, ...result.schedules])
     setLoanBalances((current) => ({ ...current, [key(account.borrowerCode, loanCode)]: plan.agreedPayable }))
@@ -144,6 +168,8 @@ export default function PaymentsProvider({ children }: PaymentsProviderProps) {
       advanceAmount: allocation.advanceAmount, settlementAmount: 0, penaltyAmount: allocation.penaltyAmount,
       allocations: allocation.allocations, remarks: values.remarks.trim() || null, recordedAt: now,
     }
+    const nextFinance = recordReceiptCash(finance, account, schedules, updatedSchedules, transaction)
+    setFinance(nextFinance)
     setSchedules(updatedSchedules)
     setTransactions((current) => [transaction, ...current])
     setLoanBalances((current) => ({ ...current, [loanKey]: nextBalance }))
@@ -182,6 +208,9 @@ export default function PaymentsProvider({ children }: PaymentsProviderProps) {
     const updatedSchedules = schedules.map((r) => byId.get(r.id) ?? r)
     const complete = canCompleteLoan(account, updatedSchedules, nextBalance, result.updatedCredit.balance)
     const summary = applyBorrowerCredit(borrowerCode, result.totalApplied, complete)
+    const nextFinance = recordAdvanceRecognition(finance, account, schedules, updatedSchedules,
+      result.totalApplied, today, crypto.randomUUID())
+    setFinance(nextFinance)
     setSchedules(updatedSchedules)
     setAdvanceCredits((current) => current.map((r) => r.borrowerCode === borrowerCode && r.loanCode === loanCode
       ? result.updatedCredit : r))
@@ -198,6 +227,7 @@ export default function PaymentsProvider({ children }: PaymentsProviderProps) {
 
   return (
     <PaymentsContext.Provider value={{
+      finance, recordFinancialTransaction, adjustFinancialTransaction, recordCashCount, resolveCashCount, adjustCashCount,
       transactions, schedules, advanceCredits, advanceApplications, reminders, setReminders, setSchedules,
       loans, loanHistory, createLoan, editLoan, releaseLoan, cancelPendingLoan, rescheduleInstallment,
       previewPayment, recordPayment, applyExistingAdvance,
